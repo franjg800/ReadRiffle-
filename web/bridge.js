@@ -233,7 +233,7 @@
   // Atajos de teclado (ordenador): flechas, espacio, re/av pág. La app decide qué hace con cada tecla.
   br.onKey = function (cb) { br._key = cb; };
   addEventListener('keydown', e => {
-    if (!br._key || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!br._key || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.brc')) return;
     const a = document.activeElement;
     if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.isContentEditable)) return;
     const ins = document.getElementById('ins');
@@ -243,11 +243,21 @@
   }, true);
 
   addEventListener('keydown', e => {
-    if (e.key !== 'Escape' || e.defaultPrevented) return;
+    if (e.key !== 'Escape' || e.defaultPrevented || document.querySelector('.brc')) return;
     const ins = document.getElementById('ins');
     if (ins && !ins.hidden) return;
     if (br._volver && br._activo) { e.preventDefault(); br._volver(); }
   });
 
   window.br = br;
+
+  // Conversor de PDF a EPUB: se carga solo al abrirlo (pdf.js pesa, no hace falta antes).
+  let conv = null;
+  const loadConv = () => conv || (conv = import('./conv/ui.js').then(m => m.bridge()));
+  window.brConvert = {
+    open(opts, cb) { loadConv().then(c => c.open(opts, cb)).catch(e => { console.error(e); alert('No se pudo abrir el conversor: ' + e.message); cb(0); }); },
+    resultName() { return (window.__brConvRes && window.__brConvRes.name) || ''; },
+    resultData() { return (window.__brConvRes && window.__brConvRes.data) || ''; },
+    clear() { window.__brConvRes = null; },
+  };
 })();

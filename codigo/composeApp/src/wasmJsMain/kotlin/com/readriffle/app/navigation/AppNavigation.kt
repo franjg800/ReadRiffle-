@@ -277,9 +277,14 @@ fun AppNavigation(container: AppContainer) {
             exitTransition = topLevelExitTransition
         ) {
             val viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.factory(container))
+            val openConverter = com.readriffle.app.platform.rememberConverterLauncher { _, bytes ->
+                container.libraryRepository.importBookFromBytes(bytes)
+                navigateTopLevel(navController, Screen.Library.route)
+            }
             SettingsScreen(
                 viewModel = viewModel,
                 syncViewModel = syncViewModel,
+                onConvert = openConverter,
                 onOpenLibrary = { navigateTopLevel(navController, Screen.Library.route) },
                 onOpenNotes = { navigateTopLevel(navController, Screen.Notes.route) },
                 onOpenStore = { navigateTopLevel(navController, Screen.Store.route) }

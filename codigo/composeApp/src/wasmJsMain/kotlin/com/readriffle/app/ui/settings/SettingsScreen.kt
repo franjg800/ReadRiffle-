@@ -89,7 +89,8 @@ fun SettingsScreen(
     syncViewModel: SyncViewModel,
     onOpenLibrary: () -> Unit,
     onOpenNotes: () -> Unit,
-    onOpenStore: () -> Unit
+    onOpenStore: () -> Unit,
+    onConvert: () -> Unit = {}
 ) {
     val prefs by viewModel.uiState.collectAsState()
     val syncState by syncViewModel.uiState.collectAsState()
@@ -111,7 +112,8 @@ fun SettingsScreen(
                 SettingsHub(
                     prefs = prefs,
                     syncEmail = syncState.accountEmail,
-                    onOpen = { page = it }
+                    onOpen = { page = it },
+                    onConvert = onConvert
                 )
                 MainDock(
                     current = DockDestination.SETTINGS,
@@ -180,7 +182,8 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
 private fun SettingsHub(
     prefs: com.readriffle.app.data.preferences.UserPreferences,
     syncEmail: String?,
-    onOpen: (SettingsPage) -> Unit
+    onOpen: (SettingsPage) -> Unit,
+    onConvert: () -> Unit = {}
 ) {
     val fontLabel = ReaderFontOption.fromKey(prefs.fontKey).label
     val themeLabel = stringResource(
@@ -277,6 +280,10 @@ private fun SettingsHub(
                         "Abre Book Room como una app, a pantalla completa", MaterialTheme.colorScheme.tertiary
                     ) { com.readriffle.app.platform.openInstallGuide() }
                 }
+                CategoryRow(
+                    R.drawable.ic_convert_simple, stringResource(R.string.settings_converter_title),
+                    "Capítulos, tipografía y márgenes a tu gusto", MaterialTheme.colorScheme.secondary
+                ) { onConvert() }
                 CategoryRow(
                     R.drawable.ic_lock, stringResource(R.string.settings_section_lock),
                     if (prefs.coverLockRequireAuth) "Pide tu PIN de Book Room" else stringResource(R.string.settings_lock_off),

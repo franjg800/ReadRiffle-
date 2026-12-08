@@ -178,3 +178,16 @@ internal external fun jsOnKey(cb: (String) -> Boolean)
 
 @JsFun("() => window.br.safeBottom()")
 internal external fun jsSafeBottom(): Double
+
+// --- Conversor de PDF a EPUB (capa HTML en resources/conv/ui.js)
+@JsFun("(o, cb) => window.brConvert.open(o, cb)")
+internal external fun jsConvertOpen(optsJson: String, cb: (Int) -> Unit)
+
+@JsFun("() => window.brConvert.resultName()")
+internal external fun jsConvertName(): String
+
+@JsFun("() => window.brConvert.resultData()")
+internal external fun jsConvertData(): String
+
+@JsFun("() => window.brConvert.clear()")
+internal external fun jsConvertClear()

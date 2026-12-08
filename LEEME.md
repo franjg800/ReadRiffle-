@@ -56,6 +56,25 @@ Los libros y el progreso se guardan en el almacenamiento del navegador de ese di
 (IndexedDB). Con la app instalada en la pantalla de inicio, iOS no lo borra solo; aun así, conectar
 Drive sirve de copia.
 
+## Convertir PDF a EPUB
+
+En **Ajustes › Convertir PDF a EPUB**. Todo se hace en tu dispositivo (el PDF no se sube a ningún sitio).
+
+- Lee el PDF, quita cabeceras, pies y números de página (también las que cambian de capítulo o alternan
+  entre páginas pares e impares), junta las columnas, recompone los párrafos (sangría, diálogos con raya,
+  palabras partidas por guion) y deja las notas al pie al final de cada capítulo.
+- **Capítulos**: usa los marcadores del PDF si los tiene; si no, los reconoce por el aspecto de los títulos
+  («Capítulo 1», «PARTE II», tamaño, negrita, numeración…); y si tampoco, por el índice impreso.
+  Antes de crear el libro puedes cambiar cada entrada a Capítulo / Sección / Solo texto / Quitar y corregir
+  el título.
+- **Estilo**: tipografía (Literata, Source Serif, Atkinson, Inter incrustadas en el EPUB, o la del lector),
+  tamaño, interlineado, justificado, sangría o espacio entre párrafos, márgenes, títulos, letra capital y
+  cambio de escena, con vista previa en vivo.
+- Portada con la primera página, título, autor e idioma editables.
+- Termina en **Añadir a la biblioteca** o **Descargar EPUB** (pasa la validación EPUBCheck).
+
+Limitaciones: PDFs escaneados (solo imagen) no valen sin OCR, y las imágenes del PDF no se incluyen.
+
 ## Publicarla
 
 1. La carpeta `web/` (o, si compilas tú, `composeApp/build/dist/wasmJs/productionExecutable/`) es
