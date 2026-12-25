@@ -258,6 +258,10 @@ private fun BookDetailContent(
                 }
             }
 
+            com.readriffle.app.ui.read.GoodreadsCard(
+                book.title, book.author, book.isbn, Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)
+            )
+
             // Fechas
             val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }
             Column(Modifier.padding(horizontal = 28.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -469,6 +473,10 @@ private fun BookDetailContent(
                             }
                         }
                     }
+
+                    com.readriffle.app.ui.read.GoodreadsCard(
+                        book.title, book.author, book.isbn, Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)
+                    )
 
                     // Fechas
                     val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }

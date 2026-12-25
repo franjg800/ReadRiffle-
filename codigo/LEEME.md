@@ -18,6 +18,9 @@ Diferencias obligadas por ser una web:
   existe la «carpeta vigilada».
 - **Tienda**: las tiendas se abren en Safari; lo que descargues queda en Archivos y se importa con
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
+- **Goodreads**: la ficha del libro y la de Leídos tienen «Ver opiniones», que abre su página en
+  Goodreads (o su búsqueda, si no se encuentra la ficha exacta). Android decide entre app y web; aquí
+  lo decide el navegador.
 - **Bloqueo con portada**: una web no puede pedir la huella o la cara del móvil, así que usa un PIN
   propio de Book Room (Ajustes › Bloqueo).
 - **Drive**: el permiso de Google en una web dura una hora; al sincronizar después, la app hace una
