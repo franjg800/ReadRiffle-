@@ -5,6 +5,7 @@ import com.readriffle.app.data.model.BookMeta
 import com.readriffle.app.data.model.DeletedBookMeta
 import com.readriffle.app.data.repository.LibraryRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -55,6 +56,7 @@ private data class SyncManifest(
  */
 class DriveSyncManager(
     private val libraryRepository: LibraryRepository,
+    private val statsRepository: com.readriffle.app.data.stats.StatsRepository? = null,
     private val getAccessToken: suspend () -> String?
 ) {
     private val json = Json { ignoreUnknownKeys = true }
@@ -66,7 +68,12 @@ class DriveSyncManager(
         private const val FOLDER_MIME_TYPE = "application/vnd.google-apps.folder"
     }
 
-    suspend fun syncAll(): SyncResult = withContext(Dispatchers.Default) {
+    // Una sola sincronización a la vez (la del inicio y la de salir de la app pueden coincidir).
+    private val syncMutex = kotlinx.coroutines.sync.Mutex()
+
+    suspend fun syncAll(): SyncResult = syncMutex.withLock { syncAllLocked() }
+
+    private suspend fun syncAllLocked(): SyncResult = withContext(Dispatchers.Default) {
         val token = getAccessToken() ?: return@withContext SyncResult.NotSignedIn
         try {
             val folderId = resolveAppFolderId(token)
@@ -180,11 +187,20 @@ class DriveSyncManager(
                 if (cover == r.coverPath) r else r.copy(coverPath = cover)
             }
 
-            libraryRepository.applyMergedLibrary(withUploads, mergedDeleted, readsForHere, mergedReadIds)
+            // Portadas elegidas a mano: la más reciente (de cualquier aparato) gana y viaja por Drive.
+            // Un fallo con una portada no para la sincronización.
+            val withCovers = withUploads.map { meta ->
+                runCatching { syncCover(token, meta, localById[meta.id], remoteById[meta.id], folderId) }.getOrDefault(meta)
+            }
 
-            val manifestBytes = json.encodeToString(SyncManifest.serializer(), SyncManifest(withUploads, mergedDeleted, readsForHere, mergedReadIds))
+            libraryRepository.applyMergedLibrary(withCovers, mergedDeleted, readsForHere, mergedReadIds)
+
+            val manifestBytes = json.encodeToString(SyncManifest.serializer(), SyncManifest(withCovers, mergedDeleted, readsForHere, mergedReadIds))
                 .encodeToByteArray()
             uploadFile(token, manifestFileId, manifestName, "application/json", manifestBytes, folderId)
+
+            // Estadísticas: cada aparato su archivo; si falla, lo demás ya está sincronizado.
+            runCatching { syncStats(token, folderId) }
 
             SyncResult.Success(System.currentTimeMillis())
         } catch (e: Exception) {
@@ -249,6 +265,85 @@ class DriveSyncManager(
         a.forEach { map[idOf(it)] = it }
         b.forEach { val k = idOf(it); if (!map.containsKey(k)) map[k] = it }
         return map.values.toList()
+    }
+
+    // --- Portadas ------------------------------------------------------------------------------
+
+    /**
+     * La portada elegida a mano viaja por Drive como `cover_<id>.jpg`; en el manifest van
+     * [BookMeta.coverRev] (cuándo se cambió) y [BookMeta.customCover]. Gana la más reciente:
+     * si es la de aquí se sube; si es la de otro aparato se baja (o se vuelve a la del EPUB).
+     * El Kindle hace lo mismo al sincronizar (solo bajar).
+     */
+    private suspend fun syncCover(token: String, meta: BookMeta, local: BookMeta?, remote: BookMeta?, folderId: String): BookMeta {
+        val localPath = local?.coverPath
+        val localCustom = localPath != null && com.readriffle.app.platform.File(localPath).let { it.name.contains("_custom_") && it.exists() }
+        // Portadas elegidas antes de esta versión: no tenían fecha, se toma la que lleva el nombre del archivo.
+        val localRev = when {
+            local == null -> 0L
+            local.coverRev > 0 -> local.coverRev
+            localCustom -> localPath!!.substringAfter("_custom_").substringBefore(".").toLongOrNull() ?: 1L
+            else -> 0L
+        }
+        val remoteRev = remote?.coverRev ?: 0L
+        val name = "cover_${meta.id}.jpg"
+        return when {
+            localRev > remoteRev -> {
+                if (localCustom) {
+                    val bytes = com.readriffle.app.platform.File(localPath!!).readBytes()
+                    uploadFile(token, findFileId(token, name, folderId), name, "image/jpeg", bytes, folderId)
+                }
+                meta.copy(coverRev = localRev, customCover = localCustom)
+            }
+            remoteRev > localRev && remote != null -> {
+                if (remote.customCover) {
+                    val fileId = findFileId(token, name, folderId) ?: return meta
+                    val newPath = libraryRepository.storeSyncedCover(meta.id, downloadBytes(token, fileId))
+                    libraryRepository.deleteCustomCoverFile(localPath)
+                    meta.copy(coverPath = newPath, coverRev = remoteRev, customCover = true)
+                } else {
+                    libraryRepository.deleteCustomCoverFile(localPath)
+                    meta.copy(coverPath = libraryRepository.originalCoverPath(meta.id), coverRev = remoteRev, customCover = false)
+                }
+            }
+            else -> meta
+        }
+    }
+
+    // --- Estadísticas ---------------------------------------------------------------------------
+
+    /**
+     * Cada aparato sube SOLO su archivo `stats_<aparato>.json` y se baja los de los demás (Kindle,
+     * tablet...); la pantalla de estadísticas los suma por día. Así nunca se pisan datos.
+     */
+    private suspend fun syncStats(token: String, folderId: String) {
+        val stats = statsRepository ?: return
+        val own = stats.ownFileName()
+        val listed = listFiles(token, "stats_", folderId)
+        uploadFile(token, listed[own], own, "application/json", stats.exportOwn().encodeToByteArray(), folderId)
+        val keep = mutableSetOf<String>()
+        listed.filterKeys { it != own }.forEach { (fileName, id) ->
+            runCatching {
+                stats.saveRemote(fileName, downloadText(token, id))
+                keep += fileName
+            }
+        }
+        stats.pruneRemote(keep)
+    }
+
+    /** Archivos de la carpeta cuyo nombre empieza por [prefix]: nombre -> id. */
+    private suspend fun listFiles(token: String, prefix: String, folderId: String): Map<String, String> {
+        val query = URLEncoder.encode("name contains '$prefix' and '$folderId' in parents and trashed=false", "UTF-8")
+        val r = httpRequest("GET", "https://www.googleapis.com/drive/v3/files?q=$query&fields=files(id,name)&pageSize=100", auth(token))
+        if (!r.ok) error("Drive respondió ${r.code} al listar archivos")
+        val body = r.text()
+        val files = json.parseToJsonElement(body).jsonObject["files"]?.jsonArray ?: return emptyMap()
+        return files.mapNotNull { f ->
+            val o = f.jsonObject
+            val n = o["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val id = o["id"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            if (n.startsWith(prefix)) n to id else null
+        }.toMap()
     }
 
     // --- API REST de Drive v3 -----------------------------------------------------------------

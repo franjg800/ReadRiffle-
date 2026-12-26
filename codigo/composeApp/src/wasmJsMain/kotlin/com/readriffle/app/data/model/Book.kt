@@ -197,7 +197,15 @@ data class BookMeta(
     /** ISBN del EPUB (dc:identifier), si lo trae: sirve para encontrar la nota de los lectores. */
     val isbn: String? = null,
     /** Ficha de "leído" (nota, opinión, notas de lectores). null = nunca se ha marcado como leído. */
-    val finished: ReadingRecord? = null
+    val finished: ReadingRecord? = null,
+    /**
+     * Cuándo se cambió la portada por última vez (0 = nunca: la del EPUB). La sincronización lleva
+     * la portada más reciente a los demás aparatos (Kindle incluido): la imagen va a Drive como
+     * `cover_<id>.jpg` y este número + [customCover] van en el manifest.
+     */
+    val coverRev: Long = 0L,
+    /** true = portada elegida por el usuario; false = la que trae el EPUB. */
+    val customCover: Boolean = false
 ) {
     /** Marcado como leído (y no desmarcado después). */
     val isFinished: Boolean get() = finished?.active == true

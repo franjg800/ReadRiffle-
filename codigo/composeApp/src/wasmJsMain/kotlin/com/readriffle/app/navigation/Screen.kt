@@ -35,4 +35,8 @@ sealed class Screen(val route: String) {
 
     data object Store : Screen("store")
 
+    data object Player : Screen("player/{bookId}") {
+        const val ARG_BOOK_ID = "bookId"
+        fun createRoute(bookId: String) = "player/$bookId"
+    }
 }

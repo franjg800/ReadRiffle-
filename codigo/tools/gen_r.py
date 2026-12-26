@@ -18,6 +18,9 @@ def kstr(s):
 
 root = ET.parse(os.path.join(res, 'values/strings.xml')).getroot()
 strings = [(e.get('name'), unescape(''.join(e.itertext()))) for e in root if e.tag == 'string']
+# Textos que en la web no serían verdad (hablan de Android).
+WEB = {'player_free_voice_note': 'Usando la voz de tu dispositivo (gratis)'}
+strings = [(n, WEB.get(n, v)) for n, v in strings]
 draw = sorted(os.path.splitext(f)[0] for f in os.listdir(os.path.join(cr, 'drawable')))
 fonts = sorted(os.path.splitext(f)[0] for f in os.listdir(os.path.join(cr, 'font')))
 L = ['// Archivo generado por tools/gen_r.py -- no editar a mano.', 'package com.readriffle.app', '',

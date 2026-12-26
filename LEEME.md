@@ -6,20 +6,22 @@ Es un proyecto aparte: la app Android sigue igual.
 
 ## Qué incluye
 
-Todo lo de la app Android salvo **Escuchar** (narración) y **Convertir PDF**:
-biblioteca con portadas, «Continúa leyendo», lectura normal paginada y RSVP, subrayados, notas,
-marcadores, páginas de consulta, índice y búsqueda, estadísticas, cambio de portada desde catálogos,
-diccionario (Wikcionario), imágenes con IA (Gemini), tienda, bloqueo con portada y sincronización
-con Google Drive (la misma carpeta «ReadRiffle» que usa la app Android).
+Está igualada con la app Android **2.10** en diseño («Ex libris», barra con cinta de marcapáginas) y
+funciones, menos la tarjeta de Goodreads: biblioteca con portadas, lectura normal paginada y RSVP,
+**Escuchar** (narración), subrayados, notas, marcadores, páginas de consulta, índice y búsqueda,
+estadísticas por páginas y minutos, cambio de portada desde catálogos, diccionario (Wikcionario),
+imágenes con IA (Gemini), tienda con sugeridas, bloqueo con portada, convertir PDF y sincronización
+con Google Drive (la misma carpeta «ReadRiffle» que la app Android): libros, progreso, notas,
+portadas elegidas a mano y las estadísticas de todos los aparatos sumadas.
 
 ## Versión de ordenador
 
 Con la ventana a partir de 900 px de ancho la web cambia a un diseño propio de escritorio (no es la
 del móvil estirada):
 
-- **Barra lateral** fija con las cuatro secciones (pastilla que se desliza a la elegida), el estado
+- **Barra lateral** fija con las cuatro secciones (la elegida, con la cinta verde), el estado
   de Drive y los atajos. Sustituye al dock flotante del móvil.
-- **Biblioteca**: pestañas Leyendo/Leídos en la cabecera, «Continúa leyendo» con las cifras del día
+- **Biblioteca**: pestañas Leyendo/Leídos en la cabecera, el libro que estás leyendo con las cifras del día
   al lado, rejilla que se adapta al ancho y portadas que se elevan al pasar el ratón.
 - **Ficha del libro y ficha de Leídos** a dos columnas (portada y acciones a la izquierda; nota,
   cita y notas de lectores a la derecha).
@@ -46,6 +48,8 @@ Diferencias obligadas por ser una web:
   existe la «carpeta vigilada».
 - **Tienda**: las tiendas se abren en Safari; lo que descargues queda en Archivos y se importa con
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
+- **Escuchar**: usa las voces en español del propio aparato (`speechSynthesis`). Solo suena con la
+  app abierta y en la pantalla del reproductor; una web no tiene controles en la pantalla de bloqueo.
 - **Bloqueo con portada**: una web no puede pedir la huella o la cara del móvil, así que usa un PIN
   propio de Book Room (Ajustes › Bloqueo).
 - **Drive**: el permiso de Google en una web dura una hora; la web lo renueva sola al abrirla (ida y
@@ -116,4 +120,5 @@ que la app Android). Lo propio de la web:
   y el botón atrás, para que las pantallas no cambien.
 - `resources/`: `index.html`, puente con el navegador (`bridge.js`), service worker, manifest,
   iconos y el tutorial de instalación.
+- `audio/NarrationPlayer.kt`: la narración, equivalente a `NarrationService` de Android.
 - `tools/gen_r.py`: genera `R.kt` a partir de `strings.xml`, drawables y fuentes de la app Android.

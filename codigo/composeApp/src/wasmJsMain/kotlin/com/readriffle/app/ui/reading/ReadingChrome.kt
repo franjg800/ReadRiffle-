@@ -240,6 +240,7 @@ internal fun ReadingBottomPanel(
         ) {
             ModeSegment(R.drawable.ic_mode_page, "Libro", readingMode == ReadingMode.NORMAL, Modifier.weight(1f)) { onSelectMode(ReadingMode.NORMAL) }
             ModeSegment(R.drawable.ic_mode_rsvp, "RSVP", readingMode == ReadingMode.RSVP, Modifier.weight(1f)) { onSelectMode(ReadingMode.RSVP) }
+            ModeSegment(R.drawable.ic_headphones, "Escuchar", false, Modifier.weight(1f), onClick = onOpenPlayer)
         }
     }
 }
@@ -291,7 +292,7 @@ internal fun ReadingSettingsSheet(
             // --- Tamaño ---
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SheetLabel("Tamaño del texto")
-                val idx = zoomPresets.indexOfFirst { abs(it - textScale) < 0.01f }.let { if (it < 0) 1 else it }
+                val idx = zoomPresets.indexOfFirst { abs(it - textScale) < 0.01f }.let { if (it < 0) zoomPresets.indexOfFirst { abs(it - 1f) < 0.01f }.coerceAtLeast(0) else it }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("A", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Slider(

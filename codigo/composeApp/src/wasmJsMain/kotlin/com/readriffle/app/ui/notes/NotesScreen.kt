@@ -1,6 +1,16 @@
 package com.readriffle.app.ui.notes
 
 import com.readriffle.app.ui.common.desktopCentered
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,6 +77,8 @@ fun NotesScreen(
     onOpenAt: (bookId: String, chapterIndex: Int, wordIndex: Int) -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    // Filtro de la lista (rediseño 2.7): 0 = todas, 1 = subrayados, 2 = notas (e imágenes).
+    var filter by remember { mutableStateOf(0) }
 
     // El dock inferior navega entre Biblioteca/Notas/Convertir/Ajustes con `saveState`/
     // `restoreState` (ver `AppNavigation.navigateTopLevel`), así que este `NotesViewModel` se
@@ -89,10 +101,23 @@ fun NotesScreen(
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxWidth(),
                     contentPadding = PaddingValues(start = 24.dp, top = 32.dp, end = 24.dp, bottom = 110.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp)
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item { NotesHeader() }
-                    items(uiState.entries, key = { it.id }) { entry ->
+                    item {
+                        val highlights = uiState.entries.count { it.isHighlight }
+                        NotesFilterChips(
+                            selected = filter,
+                            counts = listOf(uiState.entries.size, highlights, uiState.entries.size - highlights),
+                            onSelect = { filter = it }
+                        )
+                    }
+                    val visible = when (filter) {
+                        1 -> uiState.entries.filter { it.isHighlight }
+                        2 -> uiState.entries.filter { !it.isHighlight }
+                        else -> uiState.entries
+                    }
+                    items(visible, key = { it.id }) { entry ->
                         NoteCard(
                             entry = entry,
                             onClick = { onOpenAt(entry.bookId, entry.chapterIndex, entry.jumpToWordIndex) },
@@ -115,7 +140,7 @@ fun NotesScreen(
 }
 
 @Composable
-private fun NotesHeader() {
+internal fun NotesHeader() {
     Column {
         ScreenTitle(text = stringResource(R.string.notes_title))
         Spacer(Modifier.height(4.dp))
@@ -159,7 +184,7 @@ private val dateFormatter = SimpleDateFormat("d MMM yyyy")
  * libro · capítulo · página · fecha al pie, en el color secundario.
  */
 @Composable
-private fun NoteCard(entry: NoteEntry, onClick: () -> Unit, onDelete: () -> Unit) {
+internal fun NoteCard(entry: NoteEntry, onClick: () -> Unit, onDelete: () -> Unit) {
     val dateLabel = dateFormatter.format(Date(entry.createdAtMillis))
     val reference = if (entry.totalPages > 0) {
         stringResource(
@@ -174,13 +199,27 @@ private fun NoteCard(entry: NoteEntry, onClick: () -> Unit, onDelete: () -> Unit
         stringResource(R.string.note_reference_format_no_pages, entry.bookTitle, entry.chapterTitle, dateLabel)
     }
 
+    // Sin caja (rediseño 2.7): una barra a la izquierda dice el tipo. Ocre continua = subrayado,
+    // turquesa discontinua = nota, verde = imagen. La forma distingue el tipo aun sin color.
+    val barColor = when {
+        entry.isImage -> MaterialTheme.colorScheme.primary
+        entry.isHighlight -> MaterialTheme.colorScheme.secondary
+        else -> MaterialTheme.colorScheme.tertiary
+    }
+    val dashed = !entry.isHighlight && !entry.isImage
+    var menu by remember { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
+            .drawBehind {
+                val w = 4.dp.toPx()
+                drawLine(
+                    color = barColor, start = Offset(w / 2, 0f), end = Offset(w / 2, size.height), strokeWidth = w,
+                    pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(10f, 7f)) else null
+                )
+            }
             .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 16.dp)
+            .padding(start = 16.dp, top = 6.dp, bottom = 6.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TypeTag(
@@ -190,20 +229,29 @@ private fun NoteCard(entry: NoteEntry, onClick: () -> Unit, onDelete: () -> Unit
                         entry.isHighlight -> R.string.notes_type_highlight
                         else -> R.string.notes_type_note
                     }
-                )
+                ),
+                color = barColor
             )
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = onDelete, modifier = Modifier.size(32.dp)) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_close),
-                    contentDescription = stringResource(R.string.notes_delete),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp)
-                )
+            Box {
+                IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more_horiz),
+                        contentDescription = "Más opciones",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.notes_delete), color = MaterialTheme.colorScheme.error) },
+                        onClick = { menu = false; onDelete() }
+                    )
+                }
             }
         }
 
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(4.dp))
 
         // Imagen generada con IA: se muestra por encima de la descripción/prompt (que ya viaja
         // en [NoteEntry.quotedText], igual que la cita de un subrayado) -- pedido explícito:
@@ -251,22 +299,38 @@ private fun NoteCard(entry: NoteEntry, onClick: () -> Unit, onDelete: () -> Unit
     }
 }
 
-/** Misma etiqueta en versalitas con punto de acento que ya usa la sección de Ajustes. */
+/** Etiqueta del tipo en versalitas, en el color de su barra. */
 @Composable
-private fun TypeTag(label: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-        )
-        Text(
-            text = label.uppercase(),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.2.sp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+private fun TypeTag(label: String, color: Color) {
+    Text(
+        text = label.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.4.sp,
+        color = color
+    )
+}
+
+/** Filtros Todas / Subrayados / Notas: el elegido en verde lleno, el resto con borde fino. */
+@Composable
+internal fun NotesFilterChips(selected: Int, counts: List<Int>, onSelect: (Int) -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Todas", "Subrayados", "Notas").forEachIndexed { i, label ->
+            val on = i == selected
+            val shape = RoundedCornerShape(6.dp)
+            Row(
+                Modifier.clip(shape)
+                    .background(if (on) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .border(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
+                    .clickable { onSelect(i) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            ) {
+                Text(
+                    "$label ${counts.getOrElse(i) { 0 }}", fontSize = 13.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Normal,
+                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }

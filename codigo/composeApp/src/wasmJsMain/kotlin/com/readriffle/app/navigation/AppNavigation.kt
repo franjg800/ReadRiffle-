@@ -99,6 +99,11 @@ private val topLevelExitTransition: AnimatedContentTransitionScope<NavBackStackE
 @Composable
 fun AppNavigation(container: AppContainer) {
     val navController = rememberNavController()
+    // Safari solo deja hablar a la web si la voz se pide en el mismo toque: se desbloquea aquí.
+    val openPlayer: (String) -> Unit = { id ->
+        container.narration.unlock()
+        navController.navigate(Screen.Player.createRoute(id))
+    }
 
     // Instancia única para toda la vida de la Activity (igual que `container`), compartida entre
     // Biblioteca y Ajustes -- una sincronización disparada desde cualquiera de las dos pantallas
@@ -114,7 +119,7 @@ fun AppNavigation(container: AppContainer) {
     // Ordenador: barra lateral fija con las secciones (en vez del dock del móvil). Se esconde al leer.
     val wide = com.readriffle.app.ui.common.LocalWide.current
     val route = currentEntry?.destination?.route
-    val showSidebar = wide && route != null && route != Screen.Splash.route && !route.startsWith("reading")
+    val showSidebar = wide && route != null && route != Screen.Splash.route && !route.startsWith("reading") && !route.startsWith("player")
     val syncState by syncViewModel.uiState.collectAsState()
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
         androidx.compose.animation.AnimatedVisibility(
@@ -216,6 +221,7 @@ fun AppNavigation(container: AppContainer) {
                     viewModel = viewModel,
                     onBack = { navController.popBackStack() },
                     onRead = { id -> navController.navigate(Screen.Reading.createRoute(id)) },
+                    onListen = openPlayer,
                     onOpenRead = { key -> navController.navigate(Screen.ReadBook.createRoute(key)) }
                 )
             }
@@ -248,10 +254,23 @@ fun AppNavigation(container: AppContainer) {
                     ) {
                         ReadingScreen(
                             viewModel = viewModel,
-                            onExit = { navController.popBackStack() }
+                            onExit = { navController.popBackStack() },
+                            onOpenPlayer = { viewModel.pause(); viewModel.persistNow(); openPlayer(bookId) }
                         )
                     }
                 }
+            }
+        }
+
+        composable(
+            route = Screen.Player.route,
+            arguments = listOf(navArgument(Screen.Player.ARG_BOOK_ID) { type = NavType.StringType })
+        ) { backStackEntry ->
+            val bookId = backStackEntry.argString(Screen.Player.ARG_BOOK_ID)
+            if (bookId != null) {
+                com.readriffle.app.ui.player.PlayerScreen(
+                    bookId = bookId, narration = container.narration, onExit = { navController.popBackStack() }
+                )
             }
         }
 
@@ -284,6 +303,7 @@ fun AppNavigation(container: AppContainer) {
             SettingsScreen(
                 viewModel = viewModel,
                 syncViewModel = syncViewModel,
+                narration = container.narration,
                 onConvert = openConverter,
                 onOpenLibrary = { navigateTopLevel(navController, Screen.Library.route) },
                 onOpenNotes = { navigateTopLevel(navController, Screen.Notes.route) },

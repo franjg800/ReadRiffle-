@@ -1,10 +1,20 @@
 package com.readriffle.app.ui.library
 
+import com.readriffle.app.ui.common.formatThousands
+import com.readriffle.app.ui.common.bookPagesLeft
+import com.readriffle.app.ui.common.bookTotalPages
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.border
 import com.readriffle.app.platform.System
 import com.readriffle.app.platform.shareText
-import com.readriffle.app.ui.common.desktopCentered
 import com.readriffle.app.platform.formatInt
 import com.readriffle.app.platform.SimpleDateFormat
+import com.readriffle.app.ui.common.desktopCentered
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
@@ -79,6 +89,7 @@ fun BookDetailScreen(
     viewModel: BookDetailViewModel,
     onBack: () -> Unit,
     onRead: (String) -> Unit,
+    onListen: (String) -> Unit,
     onOpenRead: (String) -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -92,7 +103,7 @@ fun BookDetailScreen(
             state.isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
             book == null -> LaunchedEffect(Unit) { onBack() }
             else -> BookDetailContent(
-                book, state.wpm, onBack, onRead, viewModel::editBook, viewModel::openCoverPicker,
+                book, state.wpm, onBack, onRead, onListen, viewModel::editBook, viewModel::openCoverPicker,
                 onMarkRead = { if (book.isFinished) onOpenRead("lib:${book.id}") else markingRead = true }
             ) { viewModel.deleteBook(onBack) }
         }
@@ -120,11 +131,12 @@ fun BookDetailScreen(
 }
 
 @Composable
-private fun BookDetailContent(
+internal fun BookDetailContent(
     book: BookMeta,
     wpm: Int,
     onBack: () -> Unit,
     onRead: (String) -> Unit,
+    onListen: (String) -> Unit,
     onEdit: (String, String) -> Unit,
     onChangeCover: () -> Unit,
     onMarkRead: () -> Unit = {},
@@ -132,362 +144,191 @@ private fun BookDetailContent(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val wide = com.readriffle.app.ui.common.LocalWide.current
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val pct = (book.progressFraction.coerceIn(0f, 1f) * 100).roundToInt()
     val finished = book.progressFraction >= 0.99f
     val started = book.progressFraction > 0f || book.lastOpenedAtMillis > 0L
     val primary = MaterialTheme.colorScheme.primary
-    val wide = com.readriffle.app.ui.common.LocalWide.current
+    val rule = MaterialTheme.colorScheme.outlineVariant
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    var menu by remember { mutableStateOf(false) }
+    val share: () -> Unit = {
+        val text = context.getString(R.string.book_detail_share_text, book.title, book.author, pct)
+        scope.launch { shareText(text, book.title) }
+    }
 
-    // Fondo: un resplandor del color de acento que se funde con el fondo.
-    Box(
-        Modifier.fillMaxWidth().height(460.dp).background(
-            Brush.verticalGradient(listOf(primary.copy(alpha = 0.28f), primary.copy(alpha = 0.06f), Color.Transparent))
-        )
-    )
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
-            .padding(bottom = 32.dp).then(Modifier.desktopCentered(1120.dp))
-    ) {
-        if (!wide) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                RoundIconButton(R.drawable.ic_arrow_back, stringResource(R.string.book_detail_back), onBack)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RoundIconButton(R.drawable.ic_edit, "Editar título y autor") { editing = true }
-                    RoundIconButton(R.drawable.ic_share, stringResource(R.string.book_detail_share)) {
-                        val text = context.getString(R.string.book_detail_share_text, book.title, book.author, pct)
-                        scope.launch { shareText(text, book.title) }
-                    }
-                }
-            }
-
-            // Portada grande
-            Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.fillMaxWidth(if (wide) 1f else 0.58f).aspectRatio(2f / 3f)
-                        .shadow(28.dp, RoundedCornerShape(18.dp), ambientColor = primary, spotColor = primary)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(onClick = onChangeCover)
-                ) {
-                    if (book.coverPath != null) {
-                        AsyncImage(
-                            model = File(book.coverPath), contentDescription = book.title,
-                            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Box(
-                            Modifier.fillMaxSize().background(Brush.linearGradient(listOf(primary.copy(alpha = 0.5f), primary.copy(alpha = 0.15f))))
-                                .padding(18.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                book.title, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp,
-                                textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, maxLines = 5, overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-
-            Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-                        .clickable(onClick = onChangeCover).padding(horizontal = 16.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(painterResource(R.drawable.ic_cover_image), null, tint = primary, modifier = Modifier.size(16.dp))
-                    Text("Cambiar portada", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                }
-            }
-
-            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    book.title, modifier = Modifier.fillMaxWidth(), fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold,
-                    fontSize = 30.sp, lineHeight = 36.sp, textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-                    color = MaterialTheme.colorScheme.onBackground, maxLines = 4, overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    book.author, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = if (wide) TextAlign.Start else TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
-                )
-            }
-
-            // Progreso
-            Column(Modifier.padding(horizontal = 28.dp).padding(top = 28.dp)) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("$pct%", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 48.sp, color = primary)
-                    Text(
-                        if (finished) stringResource(R.string.book_detail_finished) else stringResource(R.string.book_detail_read_pct),
-                        fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp)
+    val coverAndTitle: @Composable () -> Unit = {
+        // Portada
+        Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier.fillMaxWidth(if (wide) 0.86f else 0.5f).aspectRatio(2f / 3f)
+                    .shadow(10.dp, RoundedCornerShape(4.dp), ambientColor = Color(0x553C2814), spotColor = Color(0x553C2814))
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable(onClick = onChangeCover)
+            ) {
+                if (book.coverPath != null) {
+                    AsyncImage(
+                        model = File(book.coverPath), contentDescription = book.title,
+                        modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
                     )
-                }
-                Box(
-                    Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
-                ) {
-                    Box(Modifier.fillMaxWidth(book.progressFraction.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(primary))
-                }
-                Text(
-                    stringResource(R.string.book_detail_chapter_of, (book.lastChapterIndex + 1).coerceAtMost(book.chapterCount.coerceAtLeast(1)), book.chapterCount),
-                    fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp)
-                )
-            }
-
-            // Estadísticas
-            val remaining = bookMinutesRemaining(book, wpm)
-            val totalMinutes = if (book.totalWordCount > 0 && wpm > 0) ceil(book.totalWordCount.toFloat() / wpm).toInt() else 0
-            val stats = listOf(
-                stringResource(R.string.book_detail_stat_remaining) to if (finished) "—" else if (remaining > 0) formatRemainingTime(remaining) else "—",
-                stringResource(R.string.book_detail_stat_total) to if (totalMinutes > 0) formatRemainingTime(totalMinutes) else "—",
-                stringResource(R.string.book_detail_stat_chapters) to book.chapterCount.toString(),
-                stringResource(R.string.book_detail_stat_words) to if (book.totalWordCount > 0) formatInt(book.totalWordCount) else "—",
-                stringResource(R.string.book_detail_stat_highlights) to book.highlights.size.toString(),
-                stringResource(R.string.book_detail_stat_notes) to book.notes.size.toString(),
-                stringResource(R.string.book_detail_stat_bookmarks) to book.bookmarks.size.toString(),
-                stringResource(R.string.book_detail_stat_speed) to stringResource(R.string.book_detail_wpm_value, wpm)
-            )
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                stats.chunked(if (wide) 4 else 2).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { (label, value) -> StatTile(label, value, Modifier.weight(1f)) }
-                    }
-                }
-            }
-
-            // Fechas
-            val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }
-            Column(Modifier.padding(horizontal = 28.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    stringResource(R.string.book_detail_added, dateFmt.format(Date(book.addedAtMillis))),
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (book.lastOpenedAtMillis > 0L) Text(
-                    stringResource(R.string.book_detail_last_read, dateFmt.format(Date(book.lastOpenedAtMillis))),
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            // Acciones
-            Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(primary)
-                        .clickable { onRead(book.id) }.padding(vertical = 17.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        stringResource(if (started && !finished) R.string.book_detail_continue else if (finished) R.string.book_detail_continue else R.string.book_detail_start),
-                        fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary
-                    )
-                }
-                // Leídos: marcar como leído o, si ya lo está, ver su ficha (tu nota frente a la de los lectores).
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                        .background(if (book.isFinished) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface)
-                        .clickable(onClick = onMarkRead).padding(horizontal = 18.dp, vertical = 15.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    if (book.isFinished) {
-                        Text("Leído", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primary)
-                        val stars = book.finished?.rating ?: 0
-                        if (stars > 0) {
-                            androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
-                            com.readriffle.app.ui.read.StarRating(stars, size = 16.dp, spacing = 2.dp)
-                        }
-                        Text("  ·  Ver ficha", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    } else {
-                        Text("Marcar como leído", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                    }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                } else {
                     Box(
-                        Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
-                            .clickable { confirmDelete = true }.padding(vertical = 15.dp),
+                        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(primary.copy(alpha = 0.5f), primary.copy(alpha = 0.15f))))
+                            .padding(18.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(stringResource(R.string.book_detail_delete), fontSize = 15.sp, color = MaterialTheme.colorScheme.error)
-                    }
-                }
-            }
-
-        } else {
-            // Ordenador: portada y acciones en una columna fija a la izquierda; datos a la derecha.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                RoundIconButton(R.drawable.ic_arrow_back, stringResource(R.string.book_detail_back), onBack)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RoundIconButton(R.drawable.ic_edit, "Editar título y autor") { editing = true }
-                    RoundIconButton(R.drawable.ic_share, stringResource(R.string.book_detail_share)) {
-                        val text = context.getString(R.string.book_detail_share_text, book.title, book.author, pct)
-                        scope.launch { shareText(text, book.title) }
-                    }
-                }
-            }
-
-
-            Row(Modifier.fillMaxWidth().padding(horizontal = 28.dp), horizontalArrangement = Arrangement.spacedBy(44.dp)) {
-                Column(Modifier.width(320.dp)) {
-                    // Portada grande
-                    Box(Modifier.fillMaxWidth().padding(top = 4.dp), contentAlignment = Alignment.Center) {
-                        Box(
-                            Modifier.fillMaxWidth(if (wide) 1f else 0.58f).aspectRatio(2f / 3f)
-                                .shadow(28.dp, RoundedCornerShape(18.dp), ambientColor = primary, spotColor = primary)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
-                                .clickable(onClick = onChangeCover)
-                        ) {
-                            if (book.coverPath != null) {
-                                AsyncImage(
-                                    model = File(book.coverPath), contentDescription = book.title,
-                                    modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Box(
-                                    Modifier.fillMaxSize().background(Brush.linearGradient(listOf(primary.copy(alpha = 0.5f), primary.copy(alpha = 0.15f))))
-                                        .padding(18.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        book.title, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp,
-                                        textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, maxLines = 5, overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Box(Modifier.fillMaxWidth().padding(top = 16.dp), contentAlignment = Alignment.Center) {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f))
-                                .clickable(onClick = onChangeCover).padding(horizontal = 16.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(painterResource(R.drawable.ic_cover_image), null, tint = primary, modifier = Modifier.size(16.dp))
-                            Text("Cambiar portada", fontSize = 13.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                        }
-                    }
-
-                    // Acciones
-                    Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Box(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(primary)
-                                .clickable { onRead(book.id) }.padding(vertical = 17.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                stringResource(if (started && !finished) R.string.book_detail_continue else if (finished) R.string.book_detail_continue else R.string.book_detail_start),
-                                fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimary
-                            )
-                        }
-                        // Leídos: marcar como leído o, si ya lo está, ver su ficha (tu nota frente a la de los lectores).
-                        Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-                                .background(if (book.isFinished) primary.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface)
-                                .clickable(onClick = onMarkRead).padding(horizontal = 18.dp, vertical = 15.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (book.isFinished) {
-                                Text("Leído", fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = primary)
-                                val stars = book.finished?.rating ?: 0
-                                if (stars > 0) {
-                                    androidx.compose.foundation.layout.Spacer(Modifier.width(10.dp))
-                                    com.readriffle.app.ui.read.StarRating(stars, size = 16.dp, spacing = 2.dp)
-                                }
-                                Text("  ·  Ver ficha", fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            } else {
-                                Text("Marcar como leído", fontSize = 15.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Box(
-                                Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface)
-                                    .clickable { confirmDelete = true }.padding(vertical = 15.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(stringResource(R.string.book_detail_delete), fontSize = 15.sp, color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-
-                }
-                Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp).padding(top = 18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            book.title, modifier = Modifier.fillMaxWidth(), fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold,
-                            fontSize = 30.sp, lineHeight = 36.sp, textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onBackground, maxLines = 4, overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            book.author, fontSize = 16.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = if (wide) TextAlign.Start else TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+                            book.title, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 22.sp,
+                            textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, maxLines = 5, overflow = TextOverflow.Ellipsis
                         )
                     }
-
-                    // Progreso
-                    Column(Modifier.padding(horizontal = 28.dp).padding(top = 28.dp)) {
-                        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("$pct%", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 48.sp, color = primary)
-                            Text(
-                                if (finished) stringResource(R.string.book_detail_finished) else stringResource(R.string.book_detail_read_pct),
-                                fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp)
-                            )
-                        }
-                        Box(
-                            Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp))
-                                .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
-                        ) {
-                            Box(Modifier.fillMaxWidth(book.progressFraction.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(primary))
-                        }
-                        Text(
-                            stringResource(R.string.book_detail_chapter_of, (book.lastChapterIndex + 1).coerceAtMost(book.chapterCount.coerceAtLeast(1)), book.chapterCount),
-                            fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 10.dp)
-                        )
-                    }
-
-                    // Estadísticas
-                    val remaining = bookMinutesRemaining(book, wpm)
-                    val totalMinutes = if (book.totalWordCount > 0 && wpm > 0) ceil(book.totalWordCount.toFloat() / wpm).toInt() else 0
-                    val stats = listOf(
-                        stringResource(R.string.book_detail_stat_remaining) to if (finished) "—" else if (remaining > 0) formatRemainingTime(remaining) else "—",
-                        stringResource(R.string.book_detail_stat_total) to if (totalMinutes > 0) formatRemainingTime(totalMinutes) else "—",
-                        stringResource(R.string.book_detail_stat_chapters) to book.chapterCount.toString(),
-                        stringResource(R.string.book_detail_stat_words) to if (book.totalWordCount > 0) formatInt(book.totalWordCount) else "—",
-                        stringResource(R.string.book_detail_stat_highlights) to book.highlights.size.toString(),
-                        stringResource(R.string.book_detail_stat_notes) to book.notes.size.toString(),
-                        stringResource(R.string.book_detail_stat_bookmarks) to book.bookmarks.size.toString(),
-                        stringResource(R.string.book_detail_stat_speed) to stringResource(R.string.book_detail_wpm_value, wpm)
-                    )
-                    Column(Modifier.padding(horizontal = 20.dp).padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        stats.chunked(if (wide) 4 else 2).forEach { row ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                row.forEach { (label, value) -> StatTile(label, value, Modifier.weight(1f)) }
-                            }
-                        }
-                    }
-
-                    // Fechas
-                    val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }
-                    Column(Modifier.padding(horizontal = 28.dp).padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(
-                            stringResource(R.string.book_detail_added, dateFmt.format(Date(book.addedAtMillis))),
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (book.lastOpenedAtMillis > 0L) Text(
-                            stringResource(R.string.book_detail_last_read, dateFmt.format(Date(book.lastOpenedAtMillis))),
-                            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-
-
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                book.title, modifier = Modifier.fillMaxWidth(), fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold,
+                fontSize = 28.sp, lineHeight = 32.sp, textAlign = TextAlign.Center,
+                color = MaterialTheme.colorScheme.onBackground, maxLines = 3, overflow = TextOverflow.Ellipsis
+            )
+            if (book.author.isNotBlank()) Text(
+                book.author, fontSize = 15.sp, fontStyle = FontStyle.Italic, color = muted,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            )
+        }
+    }
+
+    val progressAndData: @Composable () -> Unit = {
+        val remaining = bookMinutesRemaining(book, wpm)
+        // Progreso: % grande a la izquierda, capítulo y tiempo restante a la derecha.
+        Column(Modifier.padding(horizontal = 24.dp).padding(top = 20.dp)) {
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$pct", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 40.sp, lineHeight = 42.sp, color = primary)
+                Text(" %", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = primary, modifier = Modifier.padding(bottom = 5.dp))
+                Spacer(Modifier.weight(1f))
+                val chapter = stringResource(R.string.book_detail_chapter_of, (book.lastChapterIndex + 1).coerceAtMost(book.chapterCount.coerceAtLeast(1)), book.chapterCount)
+                Text(
+                    if (finished) stringResource(R.string.book_detail_finished)
+                    else if (remaining > 0) "$chapter · quedan ${formatRemainingTime(remaining)}" else chapter,
+                    fontSize = 13.sp, color = muted, textAlign = TextAlign.End, modifier = Modifier.padding(bottom = 6.dp, start = 12.dp)
+                )
+            }
+            Box(
+                Modifier.fillMaxWidth().padding(top = 8.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(rule)
+            ) {
+                Box(Modifier.fillMaxWidth(book.progressFraction.coerceIn(0f, 1f)).height(4.dp).clip(RoundedCornerShape(2.dp)).background(primary))
+            }
+
+            // Acciones: leer (principal), escuchar y marcar como leído (secundarias, solo icono).
+            Row(Modifier.padding(top = 16.dp).height(50.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(primary)
+                        .clickable { onRead(book.id) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                ) {
+                    Icon(painterResource(R.drawable.ic_play), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(13.dp))
+                    Text(
+                        stringResource(if (started || finished) R.string.book_detail_continue else R.string.book_detail_start),
+                        fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary
+                    )
+                }
+                OutlinedSquareButton(R.drawable.ic_headphones, stringResource(R.string.book_detail_listen), filled = false) { onListen(book.id) }
+                OutlinedSquareButton(
+                    R.drawable.ic_check,
+                    if (book.isFinished) "Leído · ver ficha" else "Marcar como leído",
+                    filled = book.isFinished, onClick = onMarkRead
+                )
+            }
+        }
+
+        // Datos del libro: tabla 2x2 con filetes, sin cajas.
+        val totalMinutes = if (book.totalWordCount > 0 && wpm > 0) ceil(book.totalWordCount.toFloat() / wpm).toInt() else 0
+        val pages = bookTotalPages(book)
+        val stats = listOf(
+            (if (pages > 0) formatThousands(pages) else "—") to "páginas",
+            (if (pages > 0) formatThousands(bookPagesLeft(book)) else "—") to "te faltan",
+            (if (totalMinutes > 0) formatRemainingTime(totalMinutes) else "—") to "duración",
+            book.chapterCount.toString() to "capítulos",
+            (if (book.totalWordCount > 0) formatInt(book.totalWordCount) else "—") to "palabras",
+            stringResource(R.string.book_detail_wpm_value, wpm) to "tu ritmo"
+        )
+        Column(Modifier.padding(horizontal = 24.dp).padding(top = 22.dp)) {
+            HorizontalRule(rule)
+            stats.chunked(2).forEach { row ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                    row.forEachIndexed { i, (value, label) ->
+                        if (i == 1) Box(Modifier.width(1.dp).fillMaxHeight().background(rule))
+                        Column(Modifier.weight(1f).padding(start = if (i == 1) 16.dp else 0.dp, top = 11.dp, bottom = 11.dp)) {
+                            Text(value, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(label, fontSize = 12.sp, color = muted)
+                        }
+                    }
+                }
+                HorizontalRule(rule)
+            }
+            // Subrayados, notas y marcadores en una sola fila.
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                CountChip(R.drawable.ic_highlight, book.highlights.size, "subrayados")
+                CountChip(R.drawable.ic_note_simple, book.notes.size, "notas")
+                CountChip(R.drawable.ic_bookmark, book.bookmarks.size, "marcadores")
+            }
+            HorizontalRule(rule)
+            val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }
+            Text(
+                stringResource(R.string.book_detail_added, dateFmt.format(Date(book.addedAtMillis))) +
+                    if (book.lastOpenedAtMillis > 0L) " · " + stringResource(R.string.book_detail_last_read, dateFmt.format(Date(book.lastOpenedAtMillis))) else "",
+                fontSize = 12.sp, fontStyle = FontStyle.Italic, color = muted, modifier = Modifier.padding(top = 10.dp)
+            )
+        }
+    }
+
+    // Ficha del libro (rediseño 2.7): todo en una pantalla y sin cajas. Portada, título, % y un
+    // botón principal; los datos en una tabla con filetes finos; lo que se usa poco (editar,
+    // portada, compartir, eliminar) en el menú ⋯ para no tocarlo sin querer.
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().navigationBarsPadding()
+            .padding(bottom = 28.dp).then(Modifier.desktopCentered(1040.dp))
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            PlainIconButton(R.drawable.ic_arrow_back, stringResource(R.string.book_detail_back), onBack)
+            PlainIconButton(R.drawable.ic_more_horiz, "Más opciones") { menu = true }
+        }
+
+        if (wide) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                Column(Modifier.weight(0.4f)) { coverAndTitle() }
+                Column(Modifier.weight(0.6f)) { progressAndData() }
+            }
+        } else {
+            coverAndTitle()
+            progressAndData()
+        }
+    }
+
+    if (menu) {
+        BookActionsSheet(
+            isFinished = book.isFinished,
+            onDismiss = { menu = false },
+            onMarkRead = { menu = false; onMarkRead() },
+            onListen = { menu = false; onListen(book.id) },
+            onEdit = { menu = false; editing = true },
+            onChangeCover = { menu = false; onChangeCover() },
+            onShare = { menu = false; share() },
+            onDelete = { menu = false; confirmDelete = true }
+        )
     }
 
     if (editing) {
@@ -523,25 +364,83 @@ private fun EditBookDialog(title: String, author: String, onDismiss: () -> Unit,
 }
 
 @Composable
-private fun RoundIconButton(iconRes: Int, description: String, onClick: () -> Unit) {
+private fun PlainIconButton(iconRes: Int, description: String, onClick: () -> Unit) {
     Box(
-        Modifier.size(46.dp).clip(squircleShape(46.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.85f)).clickable(onClick = onClick),
+        Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(iconRes), description, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(22.dp))
+        Icon(painterResource(iconRes), description, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
+    }
+}
+
+/** Botón cuadrado con borde verde y solo icono (Escuchar, Marcar como leído). */
+@Composable
+private fun OutlinedSquareButton(iconRes: Int, description: String, filled: Boolean, onClick: () -> Unit) {
+    val primary = MaterialTheme.colorScheme.primary
+    Box(
+        Modifier.size(50.dp).clip(RoundedCornerShape(8.dp))
+            .background(if (filled) primary.copy(alpha = 0.12f) else Color.Transparent)
+            .border(1.5.dp, primary, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(painterResource(iconRes), description, tint = primary, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
-private fun StatTile(label: String, value: String, modifier: Modifier = Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(label.uppercase(), fontSize = 10.sp, letterSpacing = 1.1.sp, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.SemiBold, fontSize = 21.sp,
-            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis
-        )
+private fun HorizontalRule(color: Color) {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(color))
+}
+
+@Composable
+private fun CountChip(iconRes: Int, count: Int, label: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(iconRes), null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
+        Text(" $count", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onBackground)
+        Text(" $label", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/** Menú ⋯ de la ficha: hoja inferior con las acciones menos frecuentes; Eliminar en terracota. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun BookActionsSheet(
+    isFinished: Boolean,
+    onDismiss: () -> Unit,
+    onMarkRead: () -> Unit,
+    onListen: () -> Unit,
+    onEdit: () -> Unit,
+    onChangeCover: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.background,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    ) {
+        Column(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+            SheetRow(R.drawable.ic_check, if (isFinished) "Ver ficha de leído" else "Marcar como leído", onClick = onMarkRead)
+            SheetRow(R.drawable.ic_headphones, "Escuchar", onClick = onListen)
+            SheetRow(R.drawable.ic_edit, "Editar título y autor", onClick = onEdit)
+            SheetRow(R.drawable.ic_cover_image, "Cambiar portada", onClick = onChangeCover)
+            SheetRow(R.drawable.ic_share, "Compartir", onClick = onShare)
+            SheetRow(R.drawable.ic_close, "Eliminar de la biblioteca", destructive = true, onClick = onDelete)
+        }
+    }
+}
+
+@Composable
+private fun SheetRow(iconRes: Int, label: String, destructive: Boolean = false, onClick: () -> Unit) {
+    val color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        Icon(painterResource(iconRes), null, tint = if (destructive) color else MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Text(label, fontSize = 16.sp, color = color)
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.outlineVariant))
 }

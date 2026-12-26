@@ -143,6 +143,8 @@ class LocalDate private constructor(private val epochDay: Long) {
     /** 1 = lunes ... 7 = domingo, como DayOfWeek.value. */
     val dayOfWeek: DayOfWeekValue get() = DayOfWeekValue((((epochDay + 3) % 7 + 7) % 7 + 1).toInt())
 
+    val dayOfMonth: Int get() = civilFromDays(epochDay).third
+
     class DayOfWeekValue(val value: Int)
 
     companion object {
@@ -162,7 +164,12 @@ fun dateParts(millis: Long): DateParts {
     val local = millis + jsTzOffsetMinutes(millis.toDouble()) * 60_000L
     val days = local.floorDiv(86_400_000L)
     val msOfDay = local - days * 86_400_000L
-    // Algoritmo de días civiles (Howard Hinnant).
+    val (y, m, d) = civilFromDays(days)
+    return DateParts(y, m, d, (msOfDay / 3_600_000L).toInt(), ((msOfDay / 60_000L) % 60).toInt())
+}
+
+/** Año, mes y día a partir de los días desde 1970 (algoritmo de Howard Hinnant). */
+private fun civilFromDays(days: Long): Triple<Int, Int, Int> {
     val z = days + 719468
     val era = (if (z >= 0) z else z - 146096) / 146097
     val doe = z - era * 146097
@@ -172,7 +179,7 @@ fun dateParts(millis: Long): DateParts {
     val mp = (5 * doy + 2) / 153
     val d = doy - (153 * mp + 2) / 5 + 1
     val m = if (mp < 10) mp + 3 else mp - 9
-    return DateParts((if (m <= 2) y + 1 else y).toInt(), m.toInt(), d.toInt(), (msOfDay / 3_600_000L).toInt(), ((msOfDay / 60_000L) % 60).toInt())
+    return Triple((if (m <= 2) y + 1 else y).toInt(), m.toInt(), d.toInt())
 }
 
 private val MONTHS_SHORT = listOf("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
@@ -248,3 +255,6 @@ object KeyShortcuts {
     }
     fun remove(h: (String) -> Boolean) { handlers -= h }
 }
+
+/** Nombre de este aparato para sus estadísticas en Drive ("iPhone (web)", "Windows (web)"...). */
+fun deviceName(): String = jsDeviceName()

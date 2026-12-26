@@ -1,6 +1,8 @@
 package com.readriffle.app.ui.settings
 
 import com.readriffle.app.ui.common.desktopCentered
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.readriffle.app.APP_VERSION
 import com.readriffle.app.R
 import com.readriffle.app.platform.SimplePrefs
 import com.readriffle.app.ui.common.BookRoomTextField
@@ -74,7 +77,7 @@ import com.readriffle.app.viewmodel.SyncViewModel
 import com.readriffle.app.platform.SimpleDateFormat
 import com.readriffle.app.platform.Date
 
-private enum class SettingsPage { APPEARANCE, RSVP, PACING, NARRATION, AI, SYNC, LOCK }
+internal enum class SettingsPage { APPEARANCE, RSVP, PACING, NARRATION, AI, SYNC, LOCK }
 
 /**
  * Ajustes como un "menú principal" de categorías: cada una es una fila con icono, título y un
@@ -90,6 +93,7 @@ fun SettingsScreen(
     onOpenLibrary: () -> Unit,
     onOpenNotes: () -> Unit,
     onOpenStore: () -> Unit,
+    narration: com.readriffle.app.audio.NarrationPlayer,
     onConvert: () -> Unit = {}
 ) {
     val prefs by viewModel.uiState.collectAsState()
@@ -139,7 +143,10 @@ fun SettingsScreen(
                                 SettingsPage.APPEARANCE -> AppearancePage(prefs, viewModel, useDarkSwatches)
                                 SettingsPage.RSVP -> RsvpPage(prefs, viewModel)
                                 SettingsPage.PACING -> PacingPage(prefs, viewModel)
-                                SettingsPage.NARRATION -> Unit
+                                SettingsPage.NARRATION -> {
+                                    val voices by narration.voices.collectAsState()
+                                    NarrationPage(voices.options, voices.selectedId, narration::setVoice)
+                                }
                                 SettingsPage.AI -> AiPage(prefs.geminiApiKey, viewModel::setGeminiApiKey)
                                 SettingsPage.LOCK -> SettingsCard {
                                     WebLockSettings(
@@ -179,7 +186,7 @@ private fun pageTitleRes(page: SettingsPage): Int = when (page) {
 }
 
 @Composable
-private fun SettingsHub(
+internal fun SettingsHub(
     prefs: com.readriffle.app.data.preferences.UserPreferences,
     syncEmail: String?,
     onOpen: (SettingsPage) -> Unit,
@@ -213,14 +220,9 @@ private fun SettingsHub(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(
-                        androidx.compose.ui.graphics.Brush.linearGradient(
-                            listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.18f), MaterialTheme.colorScheme.surface)
-                        )
-                    )
+                    .ruleBelow(MaterialTheme.colorScheme.outlineVariant)
                     .clickable { onOpen(SettingsPage.SYNC) }
-                    .padding(18.dp),
+                    .padding(vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp)
             ) {
@@ -263,6 +265,10 @@ private fun SettingsHub(
                     R.drawable.ic_skip_forward_words, stringResource(R.string.settings_section_pacing),
                     "${prefs.wpmMin} – ${prefs.wpmMax} PPM", MaterialTheme.colorScheme.tertiary
                 ) { onOpen(SettingsPage.PACING) }
+                CategoryRow(
+                    R.drawable.ic_headphones, stringResource(R.string.settings_section_narration),
+                    stringResource(R.string.settings_hub_narration_sub), MaterialTheme.colorScheme.primary
+                ) { onOpen(SettingsPage.NARRATION) }
             }
         }
 
@@ -274,21 +280,21 @@ private fun SettingsHub(
                     stringResource(if (prefs.geminiApiKey.isNotBlank()) R.string.settings_hub_ai_on else R.string.settings_hub_ai_off),
                     MaterialTheme.colorScheme.secondary
                 ) { onOpen(SettingsPage.AI) }
+                CategoryRow(
+                    R.drawable.ic_lock, stringResource(R.string.settings_section_lock),
+                    if (prefs.coverLockRequireAuth) "Pide tu PIN de Book Room" else stringResource(R.string.settings_lock_off),
+                    MaterialTheme.colorScheme.primary
+                ) { onOpen(SettingsPage.LOCK) }
+                CategoryRow(
+                    R.drawable.ic_convert_simple, stringResource(R.string.settings_converter_title),
+                    stringResource(R.string.settings_converter_sub), MaterialTheme.colorScheme.tertiary
+                ) { onConvert() }
                 if (!com.readriffle.app.platform.isInstalledApp()) {
                     CategoryRow(
                         R.drawable.ic_add, "Instalar en la pantalla de inicio",
                         "Abre Book Room como una app, a pantalla completa", MaterialTheme.colorScheme.tertiary
                     ) { com.readriffle.app.platform.openInstallGuide() }
                 }
-                CategoryRow(
-                    R.drawable.ic_convert_simple, stringResource(R.string.settings_converter_title),
-                    "Capítulos, tipografía y márgenes a tu gusto", MaterialTheme.colorScheme.secondary
-                ) { onConvert() }
-                CategoryRow(
-                    R.drawable.ic_lock, stringResource(R.string.settings_section_lock),
-                    if (prefs.coverLockRequireAuth) "Pide tu PIN de Book Room" else stringResource(R.string.settings_lock_off),
-                    MaterialTheme.colorScheme.primary
-                ) { onOpen(SettingsPage.LOCK) }
             }
         }
     }
@@ -307,10 +313,11 @@ private fun HubLabel(text: String) {
 @Composable
 private fun CategoryIcon(iconRes: Int, tint: Color) {
     Box(
-        modifier = Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.16f)),
+        modifier = Modifier.size(32.dp),
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(iconRes), null, tint = tint, modifier = Modifier.size(22.dp))
+        // Rediseño 2.7: icono de línea en verde, sin caja de color detrás.
+        Icon(painterResource(iconRes), null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
     }
 }
 
@@ -327,7 +334,7 @@ private fun Chevron() {
 @Composable
 private fun CategoryRow(iconRes: Int, title: String, summary: String, tint: Color, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxWidth().ruleBelow(MaterialTheme.colorScheme.outlineVariant).clickable(onClick = onClick).padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -345,6 +352,16 @@ private fun CategoryRow(iconRes: Int, title: String, summary: String, tint: Colo
 
 @Composable
 private fun SettingsCard(padding: androidx.compose.ui.unit.Dp = 18.dp, content: @Composable ColumnScope.() -> Unit) {
+    // En la portada de Ajustes (padding pequeño) los grupos ya no van en caja: filas separadas
+    // por filetes finos, con uno arriba del grupo. Las páginas interiores mantienen su tarjeta.
+    if (padding < 10.dp) {
+        val rule = MaterialTheme.colorScheme.outlineVariant
+        Column(
+            modifier = Modifier.fillMaxWidth().drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) },
+            content = content
+        )
+        return
+    }
     Column(
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surface).padding(padding),
         verticalArrangement = Arrangement.spacedBy(if (padding < 10.dp) 0.dp else 24.dp),
@@ -755,7 +772,10 @@ private fun SyncSection(
             }
         } else {
             Text(
-                text = stringResource(R.string.settings_sync_connected_as, state.accountEmail),
+                text = run {
+                    // La versión instalada, a la vista: sin ella no se sabe si el móvil tiene la app nueva.
+                    "BookRoom web $APP_VERSION\n" + stringResource(R.string.settings_sync_connected_as, state.accountEmail)
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onBackground
             )
@@ -1022,4 +1042,35 @@ private fun WebLockSettings(requireAuth: Boolean, onRequireAuthChange: (Boolean)
             ) { Text(if (saved) "PIN guardado" else "Guardar PIN") }
         }
     }
+}
+
+@Composable
+private fun NarrationPage(
+    voices: List<com.readriffle.app.data.tts.NarrationVoiceOption>,
+    selectedId: String?,
+    onSelect: (String) -> Unit
+) {
+    SettingsCard {
+        SettingRow(title = stringResource(R.string.settings_narration_voice)) {
+            if (voices.size <= 1) {
+                Text(
+                    text = stringResource(R.string.settings_narration_voice_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                SegmentedControl(
+                    options = voices.map { it.label },
+                    selectedIndex = voices.indexOfFirst { it.id == selectedId }.coerceAtLeast(0),
+                    onSelect = { index -> onSelect(voices[index].id) }
+                )
+            }
+        }
+    }
+}
+
+/** Filete fino bajo una fila (rediseño 2.7: líneas en vez de cajas). */
+private fun Modifier.ruleBelow(color: Color): Modifier = drawBehind {
+    val y = size.height - 0.5.dp.toPx()
+    drawLine(color, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
 }

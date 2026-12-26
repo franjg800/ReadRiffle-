@@ -37,7 +37,7 @@
   @font-face { font-family: 'Titulo BR'; src: url('${RES}title_display_bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
   @font-face { font-family: 'Texto BR'; src: url('${RES}inter_regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
   @font-face { font-family: 'Texto BR'; src: url('${RES}inter_bold.ttf') format('truetype'); font-weight: 600; font-display: swap; }
-  #ins { --fondo: #0B2E28; --sup: #12403A; --alta: #1D5149; --texto: #F4EEE3; --medio: #C3D3CC; --suave: #8FAAA2; --oro: #D9A441; --grana: #D9A441; --linea: rgba(244,238,227,.10);
+  #ins { --fondo: #F7F2E9; --sup: #EDE5D6; --alta: #DDD2BF; --texto: #1D2926; --medio: #4A524E; --suave: #6B716A; --oro: #C8952A; --grana: #0C3D36; --linea: #D9CDB9;
     position: fixed; inset: 0; z-index: 50; display: flex; align-items: flex-end; justify-content: center; font-family: 'Texto BR', -apple-system, system-ui, sans-serif; color: var(--texto); }
   #ins[hidden] { display: none; }
   #ins .velo { position: absolute; inset: 0; background: rgba(3,14,12,.62); opacity: 0; transition: opacity .3s; }
@@ -63,7 +63,7 @@
   #ins .botones { display: grid; gap: 10px; margin-top: 20px; }
   #ins button { appearance: none; border: 0; font: 600 16px/1 'Texto BR', -apple-system, system-ui, sans-serif; height: 54px; border-radius: 27px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; }
   #ins button[hidden] { display: none; }
-  #ins .principal { background: var(--grana); color: #0B2E28; }
+  #ins .principal { background: var(--grana); color: #F7F2E9; }
   #ins .secundario { background: transparent; color: var(--texto); box-shadow: inset 0 0 0 1.5px var(--alta); }
   #ins button:focus-visible { outline: 2px solid var(--oro); outline-offset: 3px; }
   #ins .nota { margin: 14px 4px 0; color: var(--suave); font-size: 13px; line-height: 1.45; text-align: center; }
@@ -188,7 +188,7 @@
     raiz.setAttribute('role', 'dialog'); raiz.setAttribute('aria-modal', 'true'); raiz.setAttribute('aria-labelledby', 'ins-titulo');
     document.body.appendChild(raiz);
     flecha = document.createElement('div'); flecha.id = 'ins-flecha';
-    flecha.innerHTML = `<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="22" fill="#D9A441"/><path d="M23 12v20M15 25l8 8 8-8" fill="none" stroke="#0B2E28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+    flecha.innerHTML = `<svg viewBox="0 0 46 46"><circle cx="23" cy="23" r="22" fill="#0C3D36"/><path d="M23 12v20M15 25l8 8 8-8" fill="none" stroke="#F7F2E9" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     document.body.appendChild(flecha);
     raiz.addEventListener('keydown', e => { if (e.key === 'Escape') cerrar(); });
   }

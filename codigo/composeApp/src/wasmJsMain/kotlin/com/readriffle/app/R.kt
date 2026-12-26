@@ -269,21 +269,22 @@ object R {
         const val store_download_unsupported = 259
         const val store_download_is_pdf = 260
         const val store_home_subtitle = 261
-        const val store_add_card = 262
-        const val store_add_card_hint = 263
-        const val store_remove_title = 264
-        const val store_remove_confirm = 265
-        const val store_back_home = 266
-        const val store_save_action = 267
-        const val store_saved_label = 268
-        const val store_save_title = 269
-        const val store_save_confirm = 270
-        const val store_name_hint = 271
-        const val reading_pages_left_many = 272
-        const val reading_pages_left_one = 273
-        const val reading_last_page = 274
-        const val settings_amoled_black = 275
-        const val settings_amoled_black_hint = 276
+        const val store_suggested_title = 262
+        const val store_add_card = 263
+        const val store_add_card_hint = 264
+        const val store_remove_title = 265
+        const val store_remove_confirm = 266
+        const val store_back_home = 267
+        const val store_save_action = 268
+        const val store_saved_label = 269
+        const val store_save_title = 270
+        const val store_save_confirm = 271
+        const val store_name_hint = 272
+        const val reading_pages_left_many = 273
+        const val reading_pages_left_one = 274
+        const val reading_last_page = 275
+        const val settings_amoled_black = 276
+        const val settings_amoled_black_hint = 277
     }
     object drawable {
         const val ic_add = 0
@@ -315,27 +316,31 @@ object R {
         const val ic_mode_page = 26
         const val ic_mode_rsvp = 27
         const val ic_more = 28
-        const val ic_nav_library = 29
-        const val ic_nav_notes = 30
-        const val ic_nav_settings = 31
-        const val ic_nav_store = 32
-        const val ic_next_chapter = 33
-        const val ic_note = 34
-        const val ic_note_simple = 35
-        const val ic_pause = 36
-        const val ic_play = 37
-        const val ic_reference_page = 38
-        const val ic_search = 39
-        const val ic_settings = 40
-        const val ic_share = 41
-        const val ic_skip_back_words = 42
-        const val ic_skip_forward_words = 43
-        const val ic_skip_next = 44
-        const val ic_skip_previous = 45
-        const val ic_store = 46
-        const val ic_text_aa = 47
-        const val ic_theme_toggle = 48
-        const val ic_zoom = 49
+        const val ic_more_horiz = 29
+        const val ic_nav_library = 30
+        const val ic_nav_notes = 31
+        const val ic_nav_settings = 32
+        const val ic_nav_store = 33
+        const val ic_next_chapter = 34
+        const val ic_note = 35
+        const val ic_note_simple = 36
+        const val ic_open_external = 37
+        const val ic_open_panel = 38
+        const val ic_pause = 39
+        const val ic_play = 40
+        const val ic_reference_page = 41
+        const val ic_search = 42
+        const val ic_settings = 43
+        const val ic_share = 44
+        const val ic_skip_back_words = 45
+        const val ic_skip_forward_words = 46
+        const val ic_skip_next = 47
+        const val ic_skip_previous = 48
+        const val ic_stats = 49
+        const val ic_store = 50
+        const val ic_text_aa = 51
+        const val ic_theme_toggle = 52
+        const val ic_zoom = 53
     }
     object font {
         const val atkinson_bold = 0
@@ -545,7 +550,7 @@ internal val STRING_TABLE: Array<String> = arrayOf(
     "Capítulo %1\$d de %2\$d",
     "%1\$.1f×",
     "Preparando la narración…",
-    "Usando la voz de Android (gratis, sin conexión)",
+    "Usando la voz de tu dispositivo (gratis)",
     "%1\$s / %2\$s",
     "Progreso de la narración, arrastra para avanzar o retroceder",
     "Retroceder 10 segundos",
@@ -618,6 +623,7 @@ internal val STRING_TABLE: Array<String> = arrayOf(
     "%1\$s no es un EPUB, así que no se puede leer aquí",
     "%1\$s es un PDF, no un EPUB. Conviértelo desde la pestaña Convertir.",
     "Tus tiendas de confianza. Toca una para abrirla; mantenla pulsada para quitarla.",
+    "Sugeridas",
     "Añadir tienda",
     "Pega un enlace",
     "¿Quitar %1\$s de tus tiendas?",
@@ -665,6 +671,7 @@ internal val DRAWABLE_TABLE: Array<DrawableResource> by lazy { arrayOf(
     Res.drawable.ic_mode_page,
     Res.drawable.ic_mode_rsvp,
     Res.drawable.ic_more,
+    Res.drawable.ic_more_horiz,
     Res.drawable.ic_nav_library,
     Res.drawable.ic_nav_notes,
     Res.drawable.ic_nav_settings,
@@ -672,6 +679,8 @@ internal val DRAWABLE_TABLE: Array<DrawableResource> by lazy { arrayOf(
     Res.drawable.ic_next_chapter,
     Res.drawable.ic_note,
     Res.drawable.ic_note_simple,
+    Res.drawable.ic_open_external,
+    Res.drawable.ic_open_panel,
     Res.drawable.ic_pause,
     Res.drawable.ic_play,
     Res.drawable.ic_reference_page,
@@ -682,6 +691,7 @@ internal val DRAWABLE_TABLE: Array<DrawableResource> by lazy { arrayOf(
     Res.drawable.ic_skip_forward_words,
     Res.drawable.ic_skip_next,
     Res.drawable.ic_skip_previous,
+    Res.drawable.ic_stats,
     Res.drawable.ic_store,
     Res.drawable.ic_text_aa,
     Res.drawable.ic_theme_toggle,

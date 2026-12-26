@@ -754,12 +754,12 @@ class ReadingViewModel(
         viewModelScope.launch { preferencesRepository.setFontKey(option.name) }
     }
 
-    /** Los 5 niveles de zoom del menú de tamaño de texto -- del más pequeño al más grande. */
-    val zoomPresets = listOf(0.8f, 1.0f, 1.2f, 1.4f, 1.6f)
+    /** Los 6 niveles de zoom del menú de tamaño de texto -- del más pequeño al más grande. */
+    val zoomPresets = listOf(0.65f, 0.8f, 1.0f, 1.2f, 1.4f, 1.6f)
 
     fun cycleTextScale() {
         val current = _uiState.value.textScale
-        val currentIdx = zoomPresets.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }.let { if (it == -1) 1 else it }
+        val currentIdx = zoomPresets.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }.let { if (it == -1) zoomPresets.indexOf(1.0f) else it }
         setTextScale(zoomPresets[(currentIdx + 1) % zoomPresets.size])
     }
 

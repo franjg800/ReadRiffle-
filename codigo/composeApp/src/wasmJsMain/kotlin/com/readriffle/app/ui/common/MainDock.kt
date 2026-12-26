@@ -1,6 +1,17 @@
 package com.readriffle.app.ui.common
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,11 +47,9 @@ import com.readriffle.app.R
 enum class DockDestination { LIBRARY, NOTES, STORE, SETTINGS }
 
 /**
- * Dock flotante inferior con las cuatro secciones principales de la app: Biblioteca, Notas
- * (subrayados y anotaciones de todos los libros), Tienda (catálogo de libros de dominio público
- * gratis y legales) y Ajustes (donde también vive el conversor PDF a EPUB). Sustituye el icono de ajustes que antes
- * vivía en la barra superior de la Biblioteca, para que la navegación entre estas pantallas sea
- * consistente y esté siempre a mano, sin ocupar una barra superior completa.
+ * Barra inferior de las cuatro secciones (rediseño "Ex libris", 2.7): plana, a todo el ancho, con
+ * un filete fino arriba y solo iconos. La sección activa se marca con una cinta de marcapáginas
+ * verde que cuelga del filete, con el icono en color papel. Sustituye a la píldora flotante.
  */
 @Composable
 fun MainDock(
@@ -54,18 +63,16 @@ fun MainDock(
     // En ordenador la navegación va en la barra lateral (ver DesktopSidebar).
     if (LocalWide.current) return
 
-    val onSurface = MaterialTheme.colorScheme.onSurface
+    val rule = MaterialTheme.colorScheme.outlineVariant
     Row(
         modifier = modifier
+            .fillMaxWidth()
+            .background(MaterialTheme.colorScheme.background)
+            .drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), strokeWidth = 1.dp.toPx()) }
             .navigationBarsPadding()
-            .padding(bottom = 10.dp)
-            .shadow(16.dp, RoundedCornerShape(50), ambientColor = Color.Black.copy(alpha = 0.35f), spotColor = Color.Black.copy(alpha = 0.35f))
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.96f))
-            .border(1.dp, onSurface.copy(alpha = 0.08f), RoundedCornerShape(50))
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
+            .height(64.dp),
+        horizontalArrangement = Arrangement.SpaceAround,
+        verticalAlignment = Alignment.Top
     ) {
         DockItem(R.drawable.ic_nav_library, stringResource(R.string.dock_library), current == DockDestination.LIBRARY, onLibrary)
         DockItem(R.drawable.ic_nav_notes, stringResource(R.string.dock_notes), current == DockDestination.NOTES, onNotes)
@@ -74,29 +81,43 @@ fun MainDock(
     }
 }
 
-/**
- * Elemento del dock: icono de línea; el activo se "expande" en una píldora con el acento del
- * tema y su nombre al lado (patrón actual de navegación flotante), el resto son solo iconos.
- */
+/** Forma de la cinta de marcapáginas: rectángulo con una muesca en V en la parte de abajo. */
+private val RibbonShape = GenericShape { size, _ ->
+    moveTo(0f, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width, size.height)
+    lineTo(size.width / 2f, size.height * 0.80f)
+    lineTo(0f, size.height)
+    close()
+}
+
+/** Un icono de la barra; el activo lleva la cinta verde detrás y el icono en color papel. */
 @Composable
 private fun DockItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
-    val bg by animateColorAsState(if (selected) primary.copy(alpha = 0.16f) else Color.Transparent, label = "dock-bg")
-    val tint by animateColorAsState(if (selected) primary else MaterialTheme.colorScheme.onSurfaceVariant, label = "dock-tint")
-    Row(
+    val ribbon by animateFloatAsState(if (selected) 1f else 0f, animationSpec = tween(260), label = "dock-cinta")
+    val tint by animateColorAsState(
+        if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        label = "dock-tint"
+    )
+    Box(
         modifier = Modifier
-            .height(48.dp)
-            .clip(RoundedCornerShape(50))
-            .background(bg)
+            .width(64.dp)
+            .fillMaxHeight()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)
-            .padding(horizontal = if (selected) 18.dp else 15.dp)
-            .animateContentSize(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+            .semantics { contentDescription = label; this.selected = selected },
+        contentAlignment = Alignment.TopCenter
     ) {
-        Icon(painterResource(iconRes), contentDescription = label, tint = tint, modifier = Modifier.size(24.dp))
-        if (selected) {
-            Text(label, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = tint, maxLines = 1, softWrap = false)
-        }
+        Box(
+            Modifier
+                .width(44.dp)
+                .height(54.dp * ribbon)
+                .clip(RibbonShape)
+                .background(primary)
+        )
+        Icon(
+            painterResource(iconRes), contentDescription = null, tint = tint,
+            modifier = Modifier.padding(top = if (selected) 12.dp else 18.dp).size(24.dp)
+        )
     }
 }

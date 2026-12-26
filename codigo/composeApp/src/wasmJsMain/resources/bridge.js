@@ -179,6 +179,7 @@
     color(c) {
       const m = document.querySelector('meta[name="theme-color"]'); if (m) m.setAttribute('content', c);
       document.body.style.background = c; document.documentElement.style.background = c;
+      try { localStorage.setItem('br_fondo', c); } catch (e) {} // lo usa la pantalla de carga (index.html)
     },
     // Alto de la barra de inicio del iPhone (px CSS), para que el dock y los controles no la pisen.
     safeBottom() { const e = document.getElementById('sonda'); return e ? e.getBoundingClientRect().height : 0; },
@@ -188,6 +189,48 @@
         else if (!on && br._lock) { br._lock.release(); br._lock = null; }
       } catch (e) {}
     },
+    deviceName() {
+      const ua = navigator.userAgent;
+      const n = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'iPad'
+        : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : 'Ordenador';
+      return n + ' (web)';
+    },
+
+    // ------------------------------------------------------------------ Escuchar (voces del navegador)
+    _utt: null, _ttsListo: false,
+    // Voces en español, primero las del propio aparato: las de internet se cortan y no van sin conexión.
+    ttsVoices(max) {
+      if (!window.speechSynthesis) return '';
+      const es = speechSynthesis.getVoices().filter(v => /^es([-_]|$)/i.test(v.lang));
+      const locales = es.filter(v => v.localService);
+      const lista = locales.length ? locales : es;
+      const orden = v => (v.default ? 0 : /^es[-_]ES/i.test(v.lang) ? 1 : 2);
+      return lista.sort((a, b) => orden(a) - orden(b)).slice(0, max).map(v => v.voiceURI).join('\n');
+    },
+    ttsOnVoices(cb) { if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => cb(); },
+    // Safari solo deja hablar si la primera vez se pide dentro de un toque: se dice algo mudo ahí.
+    ttsUnlock() {
+      if (br._ttsListo || !window.speechSynthesis) return;
+      br._ttsListo = true;
+      const u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    },
+    ttsSpeak(text, rate, voiceId, onWord, onEnd) {
+      if (!window.speechSynthesis) { setTimeout(() => onEnd(false), 0); return; }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = speechSynthesis.getVoices().find(x => x.voiceURI === voiceId);
+      if (v) u.voice = v;
+      u.lang = v ? v.lang : 'es-ES';
+      u.rate = rate;
+      u.onboundary = e => { if (br._utt === u && e.name !== 'sentence') onWord(e.charIndex); };
+      u.onend = () => { if (br._utt === u) onEnd(true); };
+      u.onerror = e => { if (br._utt === u) { console.warn('voz', e.error); onEnd(false); } };
+      br._utt = u; // se guarda: si no, algunos navegadores lo olvidan y no avisan al terminar
+      speechSynthesis.speak(u);
+    },
+    ttsCancel() { br._utt = null; if (window.speechSynthesis) speechSynthesis.cancel(); },
     isStandalone() { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; },
     origin() { return location.origin + location.pathname.replace(/[^/]*$/, ''); },
 

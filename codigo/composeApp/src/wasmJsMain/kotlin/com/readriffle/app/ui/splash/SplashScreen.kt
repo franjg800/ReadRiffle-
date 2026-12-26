@@ -2,6 +2,7 @@ package com.readriffle.app.ui.splash
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -83,7 +84,9 @@ fun SplashScreen(onFinished: () -> Unit) {
                 modifier = Modifier
                     .size(116.dp)
                     .clip(RoundedCornerShape(30.dp))
-                    .background(Brush.verticalGradient(listOf(Color(0xFF09362F), Color(0xFF09362F)))),
+                    // Icono nuevo (casa + libros de colores): va sobre blanco, como el logo original.
+                    .background(Brush.verticalGradient(listOf(Color.White, Color.White)))
+                    .border(1.dp, Color(0x14000000), RoundedCornerShape(30.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(

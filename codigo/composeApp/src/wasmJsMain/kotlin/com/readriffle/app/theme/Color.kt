@@ -14,11 +14,20 @@ val DarkOnBackgroundMuted = Color(0xFF9AA0AC)
 val AmoledBackground = Color(0xFF000000)
 val AmoledSurface = Color(0xFF0C0C0E)
 
-// Tema claro — cálido, sin blanco puro.
-val LightBackground = Color(0xFFF7F6F3)
-val LightSurface = Color(0xFFEFEDE8)
-val LightOnBackground = Color(0xFF1B1E27)
-val LightOnBackgroundMuted = Color(0xFF767A85)
+// Tema claro (rediseño "Ex libris", 2.7): papel cálido y tinta verde oscura, con los colores del
+// icono de BookRoom como acentos. Sin blanco puro.
+val LightBackground = Color(0xFFF7F2E9)
+val LightSurface = Color(0xFFEDE5D6)
+val LightOnBackground = Color(0xFF1D2926)
+val LightOnBackgroundMuted = Color(0xFF6B716A)
+
+/** Colores del icono de BookRoom, usados por toda la interfaz en los temas claros. */
+val BrandGreen = Color(0xFF0C3D36)
+val BrandOchre = Color(0xFFC8952A)
+val BrandTerracotta = Color(0xFFC65535)
+val BrandTeal = Color(0xFF108C94)
+/** Filetes finos que separan filas y secciones en lugar de cajas. */
+val LightRule = Color(0xFFD9CDB9)
 
 // Oscuro "profundo" -- mismo fondo casi negro, pero letras más atenuadas (gris, no casi blanco)
 // para reducir el brillo/contraste en lectura nocturna. Pedido explícito: "un oscuro con las
@@ -29,10 +38,10 @@ val DarkOnBackgroundMutedDim = Color(0xFF7C818C)
 // Claro "cálido" -- variante tipo papel/sepia, para hacer simétrico el par claro/oscuro (dos y
 // dos): fondo y superficie más cremosos, texto marrón oscuro en vez del gris frío del claro
 // estándar.
-val LightWarmBackground = Color(0xFFF2E8D5)
-val LightWarmSurface = Color(0xFFEADFC7)
-val LightWarmOnBackground = Color(0xFF3A2F22)
-val LightWarmOnBackgroundMuted = Color(0xFF8A7A63)
+val LightWarmBackground = Color(0xFFF4EDE1)
+val LightWarmSurface = Color(0xFFEBE1D0)
+val LightWarmOnBackground = Color(0xFF2A2620)
+val LightWarmOnBackgroundMuted = Color(0xFF7A6F60)
 
 /**
  * Paleta de acentos para la palabra destacada (ver Ajustes): 9 opciones. Cada una trae un tono

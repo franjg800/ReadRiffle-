@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.graphics.Color
 
 /** Modo de tema elegido en Ajustes: seguir el sistema, o forzar uno de los dos. */
 enum class ThemeMode {
@@ -75,6 +76,8 @@ fun RsvpReaderTheme(
     }
     val isAlt = themeVariant == ThemeVariant.ALT
 
+    // En los temas claros la interfaz usa el verde del icono (rediseño 2.7); el acento elegido en
+    // Ajustes sigue mandando en el lector (palabra RSVP, subrayados), que lo lee por su cuenta.
     val accentColor = if (useDarkTheme) darkAccent.darkColor else lightAccent.lightColor
 
     val colorScheme = if (useDarkTheme) {
@@ -88,13 +91,16 @@ fun RsvpReaderTheme(
             onSurface = if (isAlt) DarkOnBackgroundDim else DarkOnBackground,
             surfaceVariant = if (amoledBlack) AmoledSurface else DarkSurface,
             onSurfaceVariant = if (isAlt) DarkOnBackgroundMutedDim else DarkOnBackgroundMuted,
-            onPrimary = if (amoledBlack) AmoledBackground else DarkBackground
+            onPrimary = if (amoledBlack) AmoledBackground else DarkBackground,
+            outlineVariant = (if (isAlt) DarkOnBackgroundDim else DarkOnBackground).copy(alpha = 0.14f)
         )
     } else if (isAlt) {
         lightColorScheme(
-            primary = accentColor,
-            secondary = accentColor,
-            tertiary = accentColor,
+            primary = BrandGreen,
+            secondary = BrandOchre,
+            tertiary = BrandTeal,
+            error = BrandTerracotta,
+            outlineVariant = LightRule,
             background = LightWarmBackground,
             surface = LightWarmSurface,
             onBackground = LightWarmOnBackground,
@@ -105,9 +111,11 @@ fun RsvpReaderTheme(
         )
     } else {
         lightColorScheme(
-            primary = accentColor,
-            secondary = accentColor,
-            tertiary = accentColor,
+            primary = BrandGreen,
+            secondary = BrandOchre,
+            tertiary = BrandTeal,
+            error = BrandTerracotta,
+            outlineVariant = LightRule,
             background = LightBackground,
             surface = LightSurface,
             onBackground = LightOnBackground,

@@ -34,6 +34,9 @@ import kotlinx.browser.document
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
+/** Versión de la app Android a la que equivale esta web. */
+const val APP_VERSION = "2.10"
+
 /**
  * Arranque de Book Room web: carga las tipografías y los archivos guardados en el navegador
  * (IndexedDB), recoge la vuelta del inicio de sesión de Google si la hay, y pinta la app dentro
@@ -49,6 +52,7 @@ fun main() {
         container.driveAuthManager.captureRedirect()
         // Cuenta recordada con el permiso caducado: se renueva solo (ida y vuelta a Google sin preguntar).
         if (container.driveAuthManager.renewOnStartupIfNeeded()) return@launch
+        com.readriffle.app.platform.AppVisibility.add { container.syncInBackground() }
         container.coverLock.restore(container.libraryRepository)
         ComposeViewport(document.getElementById("app")!!) {
             RsvpApp(container)

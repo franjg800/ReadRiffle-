@@ -39,3 +39,31 @@ fun bookMinutesRemaining(meta: BookMeta, wpm: Int): Int {
     if (wordsRemaining == 0) return 0
     return ceil(wordsRemaining.toFloat() / wpm.toFloat()).toInt()
 }
+
+/**
+ * Páginas "de papel" (rediseño 2.8). Un EPUB no tiene páginas fijas: en pantalla dependen del
+ * tamaño de letra y del aparato. Para que el número sea el mismo en el móvil y en el Kindle se
+ * cuenta 1 página = 250 palabras, lo habitual en un libro de bolsillo en español.
+ */
+const val WORDS_PER_PAGE = 250
+
+fun pagesForWords(words: Int): Int = if (words <= 0) 0 else (words + WORDS_PER_PAGE - 1) / WORDS_PER_PAGE
+
+/** Páginas totales del libro (0 si aún no se conoce su número de palabras). */
+fun bookTotalPages(meta: BookMeta): Int = pagesForWords(meta.totalWordCount)
+
+/** Página en la que vas, contando desde 1. */
+fun bookCurrentPage(meta: BookMeta): Int {
+    val total = bookTotalPages(meta)
+    if (total == 0) return 0
+    return (meta.progressFraction.coerceIn(0f, 1f) * total).toInt().coerceIn(1, total)
+}
+
+/** Páginas que te faltan para terminarlo. */
+fun bookPagesLeft(meta: BookMeta): Int {
+    val total = bookTotalPages(meta)
+    return (total - (meta.progressFraction.coerceIn(0f, 1f) * total).toInt()).coerceIn(0, total)
+}
+
+/** "1.234": miles con punto, como se escribe en español. */
+fun formatThousands(n: Int): String = com.readriffle.app.platform.formatInt(n)

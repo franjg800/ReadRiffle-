@@ -1,6 +1,6 @@
 // Service worker de Book Room: guarda la app para abrirla sin conexión. Los libros no pasan por
 // aquí: viven en el almacenamiento del navegador (IndexedDB).
-const CACHE = 'bookroom-v2';
+const CACHE = 'bookroom-v3';
 // Conversor de PDF: se guarda aparte y sin bloquear la instalación (pesa más de 2 MB).
 const CONVERSOR = ['conv/ui.js', 'conv/engine.js', 'conv/epub.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs',
   'conv/fonts/literata_regular.ttf', 'conv/fonts/literata_bold.ttf', 'conv/fonts/source_serif_regular.ttf', 'conv/fonts/source_serif_bold.ttf',
@@ -8,7 +8,7 @@ const CONVERSOR = ['conv/ui.js', 'conv/engine.js', 'conv/epub.js', 'vendor/pdf.m
 const SIEMPRE_RED = /\/(index\.html|bookroom\.js|manifest\.webmanifest|bridge\.js|instalar\.js|config\.js|conv\/[a-z]+\.js)?$/;
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'bookroom.js', 'bridge.js', 'fflate.js', 'instalar.js', 'config.js', 'icono-180.png', 'icono-192.png'])).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(['./', 'index.html', 'bookroom.js', 'bridge.js', 'fflate.js', 'instalar.js', 'config.js', 'icono-180.png', 'icono-192.png', 'icono-carga.png'])).then(() => self.skipWaiting()));
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(CONVERSOR.map(u => c.add(u).catch(() => null)))));
 });
 

@@ -6,11 +6,13 @@ Es un proyecto aparte: la app Android sigue igual.
 
 ## Qué incluye
 
-Todo lo de la app Android salvo **Escuchar** (narración) y **Convertir PDF**:
-biblioteca con portadas, «Continúa leyendo», lectura normal paginada y RSVP, subrayados, notas,
-marcadores, páginas de consulta, índice y búsqueda, estadísticas, cambio de portada desde catálogos,
-diccionario (Wikcionario), imágenes con IA (Gemini), tienda, bloqueo con portada y sincronización
-con Google Drive (la misma carpeta «ReadRiffle» que usa la app Android).
+Está igualada con la app Android **2.10** en diseño («Ex libris», barra con cinta de marcapáginas) y
+funciones, menos la tarjeta de Goodreads: biblioteca con portadas, lectura normal paginada y RSVP,
+**Escuchar** (narración), subrayados, notas, marcadores, páginas de consulta, índice y búsqueda,
+estadísticas por páginas y minutos, cambio de portada desde catálogos, diccionario (Wikcionario),
+imágenes con IA (Gemini), tienda con sugeridas, bloqueo con portada, convertir PDF y sincronización
+con Google Drive (la misma carpeta «ReadRiffle» que la app Android): libros, progreso, notas,
+portadas elegidas a mano y las estadísticas de todos los aparatos sumadas.
 
 Diferencias obligadas por ser una web:
 
@@ -18,6 +20,8 @@ Diferencias obligadas por ser una web:
   existe la «carpeta vigilada».
 - **Tienda**: las tiendas se abren en Safari; lo que descargues queda en Archivos y se importa con
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
+- **Escuchar**: usa las voces en español del propio aparato (`speechSynthesis`). Solo suena con la
+  app abierta y en la pantalla del reproductor; una web no tiene controles en la pantalla de bloqueo.
 - **Bloqueo con portada**: una web no puede pedir la huella o la cara del móvil, así que usa un PIN
   propio de Book Room (Ajustes › Bloqueo).
 - **Drive**: el permiso de Google en una web dura una hora; al sincronizar después, la app hace una
@@ -69,4 +73,5 @@ que la app Android). Lo propio de la web:
   y el botón atrás, para que las pantallas no cambien.
 - `resources/`: `index.html`, puente con el navegador (`bridge.js`), service worker, manifest,
   iconos y el tutorial de instalación.
+- `audio/NarrationPlayer.kt`: la narración, equivalente a `NarrationService` de Android.
 - `tools/gen_r.py`: genera `R.kt` a partir de `strings.xml`, drawables y fuentes de la app Android.

@@ -1,6 +1,7 @@
 package com.readriffle.app.data.stats
 
 import com.readriffle.app.platform.appFilesDir
+import com.readriffle.app.platform.System
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
@@ -36,16 +37,79 @@ data class StatsSummary(
 )
 
 /**
- * Registro local de actividad de lectura: tiempo y palabras por día. Se guarda en un JSON propio
- * (no en el índice de la biblioteca) y no se sincroniza con Drive.
+ * Estadísticas de OTRO aparato tal como están en Drive (`stats_<aparato>.json` en la carpeta
+ * ReadRiffle). Mismo formato que escribe este navegador y que escribe el Kindle.
+ */
+@Serializable
+data class DeviceStatsFile(
+    val device: String = "",
+    val name: String = "",
+    val updatedAtMillis: Long = 0L,
+    val days: List<DayStat> = emptyList()
+)
+
+/**
+ * Registro de actividad de lectura: tiempo y palabras por día. Lo de este navegador se guarda en un
+ * JSON propio (no en el índice de la biblioteca). Al sincronizar, cada aparato sube SOLO su
+ * archivo `stats_<aparato>.json` a Drive y se baja los de los demás a `remote_stats/`: las cifras
+ * de cada día se suman al mostrarlas, así nadie pisa lo de nadie.
  */
 class StatsRepository {
-    private val file = File(appFilesDir, "reading_stats.json")
+    private val dir = appFilesDir
+    private val file = File(dir, "reading_stats.json")
+    private val remoteDir = File(dir, "remote_stats")
+    private val idFile = File(dir, "stats_device_id")
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = Mutex()
 
     private fun read(): StatsFile =
         if (!file.exists()) StatsFile() else runCatching { json.decodeFromString<StatsFile>(file.readText()) }.getOrDefault(StatsFile())
+
+    /** Lo de este aparato más lo de los demás (Kindle, tablet...), sumado por día. */
+    private fun readAll(): List<DayStat> {
+        val all = read().days.toMutableList()
+        remoteDir.listFiles().filter { f -> f.name.endsWith(".json") }.forEach { f ->
+            runCatching { json.decodeFromString<DeviceStatsFile>(f.readText()) }.getOrNull()?.let { all += it.days }
+        }
+        return all.groupBy { it.epochDay }.map { (day, list) ->
+            DayStat(day, list.sumOf { it.seconds }, list.sumOf { it.words })
+        }
+    }
+
+    /** Identificador fijo de este aparato para su archivo de estadísticas en Drive. */
+    private fun deviceId(): String {
+        idFile.takeIf { it.exists() }?.readText()?.trim()?.takeIf { it.isNotEmpty() }?.let { return it }
+        val id = "web-" + com.readriffle.app.platform.UUID.randomUUID().toString().replace("-", "").take(12)
+        idFile.writeText(id)
+        return id
+    }
+
+    /** Nombre del archivo de este aparato en Drive. */
+    suspend fun ownFileName(): String = withContext(Dispatchers.Default) { mutex.withLock { "stats_${deviceId()}.json" } }
+
+    /** Las estadísticas de ESTE aparato, listas para subir. */
+    suspend fun exportOwn(): String = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            json.encodeToString(
+                DeviceStatsFile(deviceId(), com.readriffle.app.platform.deviceName(), System.currentTimeMillis(), read().days.sortedBy { it.epochDay })
+            )
+        }
+    }
+
+    /** Guarda las estadísticas de otro aparato bajadas de Drive. */
+    suspend fun saveRemote(name: String, text: String) = withContext(Dispatchers.Default) {
+        if (!name.matches(Regex("stats_[A-Za-z0-9_.-]+\\.json"))) return@withContext
+        if (runCatching { json.decodeFromString<DeviceStatsFile>(text) }.isFailure) return@withContext
+        mutex.withLock {
+            remoteDir.mkdirs()
+            File(remoteDir, name).writeText(text)
+        }
+    }
+
+    /** Quita las de aparatos que ya no están en Drive. */
+    suspend fun pruneRemote(keep: Set<String>) = withContext(Dispatchers.Default) {
+        mutex.withLock { remoteDir.listFiles().filter { it.name !in keep }.forEach { it.delete() } }
+    }
 
     suspend fun add(seconds: Int, words: Int) {
         if (seconds <= 0 && words <= 0) return
@@ -61,7 +125,7 @@ class StatsRepository {
     }
 
     suspend fun summary(): StatsSummary = withContext(Dispatchers.Default) {
-        mutex.withLock { summarize(read().days) }
+        mutex.withLock { summarize(readAll()) }
     }
 
     companion object {

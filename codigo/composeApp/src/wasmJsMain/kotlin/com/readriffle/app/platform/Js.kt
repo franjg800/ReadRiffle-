@@ -191,3 +191,22 @@ internal external fun jsConvertData(): String
 
 @JsFun("() => window.brConvert.clear()")
 internal external fun jsConvertClear()
+
+// --- Escuchar: voces del navegador (speechSynthesis)
+@JsFun("(max) => window.br.ttsVoices(max)")
+internal external fun jsTtsVoices(max: Int): String
+
+@JsFun("(cb) => window.br.ttsOnVoices(cb)")
+internal external fun jsTtsOnVoices(cb: () -> Unit)
+
+@JsFun("() => window.br.ttsUnlock()")
+internal external fun jsTtsUnlock()
+
+@JsFun("(t, r, v, w, e) => window.br.ttsSpeak(t, r, v, w, e)")
+internal external fun jsTtsSpeak(text: String, rate: Double, voiceId: String, onWord: (Int) -> Unit, onEnd: (Boolean) -> Unit)
+
+@JsFun("() => window.br.ttsCancel()")
+internal external fun jsTtsCancel()
+
+@JsFun("() => window.br.deviceName()")
+internal external fun jsDeviceName(): String

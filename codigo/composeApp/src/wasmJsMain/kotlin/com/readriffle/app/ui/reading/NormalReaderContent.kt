@@ -77,6 +77,7 @@ fun NormalReaderContent(
     accentColor: Color,
     pagination: ChapterPagination?,
     pageGeometry: PageGeometry,
+    pageInsets: ReaderPageInsets,
     onExit: () -> Unit,
     onOpenPlayer: () -> Unit
 ) {
@@ -266,8 +267,7 @@ fun NormalReaderContent(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp)
-                    .padding(top = 88.dp, bottom = 86.dp),
+                    .padding(start = pageInsets.start, top = pageInsets.top, end = pageInsets.end, bottom = pageInsets.bottom),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 pageParagraphs.forEachIndexed { paraIdx, paragraph ->
@@ -434,7 +434,9 @@ fun NormalReaderContent(
                 painter = painterResource(R.drawable.ic_bookmark_filled),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 22.dp).size(28.dp)
+                // En horizontal el marcador va dentro del margen derecho, sin pisar la primera línea.
+                modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding()
+                    .padding(end = if (pageInsets.end - 34.dp > 22.dp) pageInsets.end - 34.dp else 22.dp).size(28.dp)
             )
         }
 

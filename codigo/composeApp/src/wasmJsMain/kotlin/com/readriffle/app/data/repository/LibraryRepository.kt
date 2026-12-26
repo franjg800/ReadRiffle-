@@ -194,10 +194,27 @@ class LibraryRepository {
                 if (it.id != bookId) it else {
                     // Borra la portada personalizada anterior (nunca la original del EPUB).
                     it.coverPath?.let { old -> if (old != newPath && File(old).name.contains("_custom_")) File(old).delete() }
-                    it.copy(coverPath = newPath)
+                    it.copy(
+                        coverPath = newPath,
+                        // Para que la sincronización sepa que esta portada es la más nueva.
+                        coverRev = System.currentTimeMillis(),
+                        customCover = newPath != null && File(newPath).name.contains("_custom_")
+                    )
                 }
             }
         }
+    }
+
+    /** Guarda como portada personalizada una imagen que llega de otro aparato. Devuelve su ruta. */
+    fun storeSyncedCover(bookId: String, imageBytes: ByteArray): String {
+        val file = File(coversDir, "${bookId}_custom_${System.currentTimeMillis()}.jpg")
+        file.writeBytes(imageBytes)
+        return file.absolutePath
+    }
+
+    /** Borra un archivo de portada personalizada (nunca la original del EPUB). */
+    fun deleteCustomCoverFile(path: String?) {
+        if (path != null && File(path).name.contains("_custom_")) File(path).delete()
     }
 
     suspend fun loadShelfNames(): List<String> = loadIndex().shelfNames
@@ -555,7 +572,20 @@ class LibraryRepository {
                     )
                 }
             }
-            current.copy(books = reconciled, deletedBooks = deletedBooks)
+            // Lo que haya pasado MIENTRAS se sincronizaba no se pierde: si se ha seguido leyendo,
+            // manda la lectura de ahora; y un libro importado entre tanto se conserva.
+            val fresh = reconciled.map { b ->
+                val cur = current.books.find { it.id == b.id }
+                if (cur == null || cur.lastModifiedMillis <= b.lastModifiedMillis) b else b.copy(
+                    lastChapterIndex = cur.lastChapterIndex,
+                    lastWordIndex = cur.lastWordIndex,
+                    progressFraction = cur.progressFraction,
+                    lastOpenedAtMillis = cur.lastOpenedAtMillis,
+                    lastModifiedMillis = cur.lastModifiedMillis
+                )
+            }
+            val known = fresh.map { it.id }.toSet() + deletedBooks.map { it.id }
+            current.copy(books = fresh + current.books.filter { it.id !in known }, deletedBooks = deletedBooks)
         }
 
     // --- Leídos ----------------------------------------------------------------------------------

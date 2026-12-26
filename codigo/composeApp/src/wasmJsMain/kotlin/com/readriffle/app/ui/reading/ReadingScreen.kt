@@ -38,7 +38,7 @@ import com.readriffle.app.viewmodel.ReadingViewModel
  * "página X de Y" y saltar a una página exacta de forma consistente.
  */
 @Composable
-fun ReadingScreen(viewModel: ReadingViewModel, onExit: () -> Unit, onOpenPlayer: () -> Unit = {}) {
+fun ReadingScreen(viewModel: ReadingViewModel, onExit: () -> Unit, onOpenPlayer: () -> Unit) {
     val uiState by viewModel.uiState.collectAsState()
 
     // Esta pantalla se recompone desde cero cada vez que se vuelve a ella (por ejemplo, al
@@ -113,13 +113,15 @@ fun ReadingScreen(viewModel: ReadingViewModel, onExit: () -> Unit, onOpenPlayer:
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        val maxWidthPx = with(density) { (maxWidth - 48.dp).roundToPx() }.coerceAtLeast(1)
+        // Márgenes del texto: los mismos para paginar y para pintar (ver ReaderPageInsets). En
+        // vertical son los de siempre; en horizontal se ajustan los laterales a la zona segura y
+        // se recortan arriba y abajo para que quepan más líneas.
+        val pageInsets = rememberReaderPageInsets(maxWidth, maxHeight)
+        val maxWidthPx = with(density) { (maxWidth - pageInsets.horizontal).roundToPx() }.coerceAtLeast(1)
         // La altura de página tiene que ser EXACTAMENTE el hueco real donde se pinta el texto en
-        // NormalReaderContent: padding superior 88dp + inferior 86dp (antes aquí se descontaban
-        // solo 150dp, así que cada página se llenaba ~24dp de más y la última línea se cortaba
-        // por la mitad) más 8dp de margen de seguridad. El hueco entre párrafos también es el
-        // real (16dp), no un porcentaje de la altura.
-        val maxHeightPx = with(density) { (maxHeight - (88 + 86 + 8).dp).roundToPx() }.coerceAtLeast(1)
+        // NormalReaderContent (márgenes de arriba y abajo) más 8dp de margen de seguridad; si no,
+        // la última línea se corta por la mitad. El hueco entre párrafos también es el real (16dp).
+        val maxHeightPx = with(density) { (maxHeight - pageInsets.vertical - 8.dp).roundToPx() }.coerceAtLeast(1)
         val paragraphGapPx = with(density) { 16.dp.roundToPx() }
 
         val pagination = rememberChapterPagination(
@@ -148,6 +150,7 @@ fun ReadingScreen(viewModel: ReadingViewModel, onExit: () -> Unit, onOpenPlayer:
                 accentColor = accentColor,
                 pagination = pagination,
                 pageGeometry = PageGeometry(paginationStyle, textMeasurer, maxWidthPx, maxHeightPx, paragraphGapPx),
+                pageInsets = pageInsets,
                 onExit = onExit,
                 onOpenPlayer = onOpenPlayer
             )

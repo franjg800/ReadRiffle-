@@ -55,6 +55,12 @@ fun ReadingModeSwitch(
             selected = current == ReadingMode.RSVP,
             onClick = { onSelect(ReadingMode.RSVP) }
         )
+        ModeIcon(
+            iconRes = R.drawable.ic_headphones,
+            label = stringResource(R.string.reading_listen),
+            selected = false,
+            onClick = onOpenPlayer
+        )
     }
 }
 

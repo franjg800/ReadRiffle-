@@ -1,10 +1,18 @@
 package com.readriffle.app.ui.library
 
 import com.readriffle.app.platform.rememberFilePicker
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import com.readriffle.app.ui.common.pagesForWords
+import com.readriffle.app.ui.common.formatThousands
+import com.readriffle.app.ui.common.bookPagesLeft
+import com.readriffle.app.ui.common.bookCurrentPage
+import com.readriffle.app.ui.common.bookTotalPages
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -36,6 +44,7 @@ import com.readriffle.app.ui.common.desktopCentered
 import com.readriffle.app.ui.common.hoverLift
 import com.readriffle.app.ui.common.handCursor
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.items as rowItems
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -82,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.readriffle.app.R
+import com.readriffle.app.theme.TitleDisplayFontFamily
 import com.readriffle.app.data.model.BookMeta
 import com.readriffle.app.ui.common.BookRoomDialog
 import com.readriffle.app.ui.common.BookRoomDialogText
@@ -155,6 +165,7 @@ fun LibraryScreen(
                 // Cabecera fija: título, botón + y selector Leyendo | Leídos (en ordenador, todo en una fila).
                 Column(Modifier.padding(horizontal = sidePad)) {
                     LibraryHeader(
+                        onOpenStats = onOpenStats,
                         hasFolder = uiState.importFolderUri.isNotBlank(),
                         onAddFile = addFile, onPickFolder = pickFolder,
                         onScanFolder = {},
@@ -203,8 +214,8 @@ fun LibraryScreen(
                                 LazyVerticalGrid(
                                     columns = if (wide) GridCells.Adaptive(168.dp) else GridCells.Fixed(3),
                                     contentPadding = PaddingValues(start = sidePad, top = 8.dp, end = sidePad, bottom = if (wide) 48.dp else 120.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(if (wide) 28.dp else 18.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 16.dp),
+                                    verticalArrangement = Arrangement.spacedBy(if (wide) 26.dp else 16.dp),
                                     modifier = Modifier.fillMaxSize()
                                 ) {
                                     // --- "Hoy": continuar leyendo, ritmo y último subrayado -----------------
@@ -240,12 +251,6 @@ fun LibraryScreen(
                                             }
                                         }
                                         item(span = full) { Box(Modifier.appearIn(1, "stats", seenTiles)) { StatsStrip(uiState.stats, onClick = onOpenStats) } }
-                                    }
-                                    item(span = full) {
-                                        LibrarySectionLabel(
-                                            text = stringResource(R.string.library_section_all),
-                                            modifier = Modifier.padding(top = 4.dp, start = 4.dp)
-                                        )
                                     }
                                     itemsIndexed(unfinishedBooks, key = { _, m -> m.id }) { i, meta ->
                                         Box(Modifier.appearIn(2 + i, meta.id, seenTiles)) {
@@ -333,7 +338,8 @@ fun LibraryScreen(
 
 /** Cabecera: título grande + botón de añadir con menú (archivo, carpeta vigilada). */
 @Composable
-private fun LibraryHeader(
+internal fun LibraryHeader(
+    onOpenStats: () -> Unit,
     hasFolder: Boolean,
     onAddFile: () -> Unit,
     onPickFolder: () -> Unit,
@@ -354,10 +360,10 @@ private fun LibraryHeader(
             Icon(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = addBookDescription,
-                tint = MaterialTheme.colorScheme.onBackground,
+                tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
-                    .size(36.dp)
-                    .hoverLift(RoundedCornerShape(10.dp), lift = 1.12f, elevation = 0.dp)
+                    .size(32.dp)
+                    .hoverLift(RoundedCornerShape(8.dp), lift = 1.1f, elevation = 0.dp)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onAddFile() }
                     .semantics { contentDescription = addBookDescription }
             )
@@ -366,148 +372,125 @@ private fun LibraryHeader(
 }
 
 /**
- * "Hoy": el libro que estás leyendo. Tarjeta compacta: la portada ocupa todo el alto (pegada
- * arriba, a la izquierda y abajo), y "Continuar" retoma la lectura donde la dejaste.
+ * El libro que estás leyendo (rediseño 2.7): portada grande y, al lado, solo el título, el % en
+ * grande, una barra fina, capítulo y tiempo restante, y el botón "Seguir". Sin caja de fondo ni
+ * textos de relleno ("Continúa leyendo", autor). Mantener pulsada la portada bloquea con ella.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CurrentlyReadingHero(meta: BookMeta, wpm: Int, onContinue: () -> Unit, onLock: () -> Unit) {
+internal fun CurrentlyReadingHero(meta: BookMeta, wpm: Int, onContinue: () -> Unit, onLock: () -> Unit) {
     val progress = meta.progressFraction.coerceIn(0f, 1f)
     val percent = (progress * 100).roundToInt()
     val minutesRemaining = bookMinutesRemaining(meta, wpm)
-    val info = buildString {
-        append("$percent%")
+    val totalPages = bookTotalPages(meta)
+    val info = if (totalPages > 0) {
+        "Pág. ${formatThousands(bookCurrentPage(meta))} de ${formatThousands(totalPages)} · quedan ${formatThousands(bookPagesLeft(meta))}"
+    } else buildString {
+        append("Cap. ").append(meta.lastChapterIndex + 1)
         if (minutesRemaining > 0) append(" · ").append(formatRemainingTime(minutesRemaining))
-        append(" · Cap. ").append(meta.lastChapterIndex + 1)
     }
+    val primary = MaterialTheme.colorScheme.primary
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(184.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(MaterialTheme.colorScheme.primary.copy(alpha = 0.20f), MaterialTheme.colorScheme.surface)
-                )
-            )
-            .clickable(onClick = onContinue)
+        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(225.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        BookCoverImage(meta = meta, modifier = Modifier.width(123.dp).fillMaxHeight())
-        Column(
-            modifier = Modifier.weight(1f).fillMaxHeight().padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = stringResource(R.string.library_hero_label).uppercase(),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 1.2.sp,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = meta.title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    lineHeight = 24.sp,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
+        BookCoverImage(
+            meta = meta,
+            modifier = Modifier
+                .width(150.dp)
+                .fillMaxHeight()
+                .shadow(8.dp, RoundedCornerShape(4.dp), ambientColor = Color(0x553C2814), spotColor = Color(0x553C2814))
+                .clip(RoundedCornerShape(4.dp))
+                .combinedClickable(onClick = onContinue, onLongClick = onLock)
+        )
+        Column(modifier = Modifier.weight(1f).fillMaxHeight().padding(vertical = 2.dp)) {
+            Text(
+                text = meta.title,
+                fontFamily = TitleDisplayFontFamily,
+                fontWeight = FontWeight.Bold,
+                fontSize = 22.sp,
+                lineHeight = 26.sp,
+                color = MaterialTheme.colorScheme.onBackground,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text("$percent", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 44.sp, lineHeight = 46.sp, color = primary)
+                Text(" %", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 20.sp, color = primary, modifier = Modifier.padding(bottom = 7.dp))
             }
-            Column {
-                Text(
-                    text = info,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
-                )
-                Box(
-                    modifier = Modifier.padding(top = 10.dp).fillMaxWidth().height(5.dp).clip(RoundedCornerShape(3.dp))
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.18f))
-                ) {
-                    Box(
-                        modifier = Modifier.fillMaxWidth(progress).height(5.dp)
-                            .clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary)
-                    )
-                }
-                Row(
-                    modifier = Modifier.padding(top = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.height(40.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primary)
-                            .clickable(onClick = onContinue).padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                    ) {
-                        Icon(painterResource(R.drawable.ic_play), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp))
-                        Text(
-                            "Continuar",
-                            color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp,
-                            style = androidx.compose.ui.text.TextStyle(
-                                lineHeightStyle = androidx.compose.ui.text.style.LineHeightStyle(
-                                    alignment = androidx.compose.ui.text.style.LineHeightStyle.Alignment.Center,
-                                    trim = androidx.compose.ui.text.style.LineHeightStyle.Trim.Both
-                                )
-                            )
-                        )
-                    }
-                    Box(
-                        modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.14f))
-                            .clickable(onClick = onLock).padding(11.dp)
-                    ) {
-                        Icon(painterResource(R.drawable.ic_lock), "Bloquear con la portada", tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(18.dp))
-                    }
-                }
+            Box(
+                modifier = Modifier.padding(top = 6.dp).fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp))
+                    .background(MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Box(Modifier.fillMaxWidth(progress).height(4.dp).clip(RoundedCornerShape(2.dp)).background(primary))
+            }
+            Text(
+                text = info,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 6.dp)
+            )
+            Row(
+                modifier = Modifier.padding(top = 14.dp).fillMaxWidth().height(44.dp).clip(RoundedCornerShape(8.dp))
+                    .background(primary).clickable(onClick = onContinue),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                Icon(painterResource(R.drawable.ic_play), null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(12.dp))
+                Text("Seguir", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
     }
 }
 
-/** Tres cifras de ritmo (hoy / racha / semana); al tocarlas se abren las estadísticas completas. */
+/**
+ * Tres cifras bajo el libro actual (rediseño 2.8): hoy, racha y páginas de la semana, separadas
+ * por filetes finos, sin cajas. Al tocarlas se abren las estadísticas con gráficos.
+ */
 @Composable
-private fun StatsStrip(stats: StatsSummary, onClick: () -> Unit, vertical: Boolean = false) {
+internal fun StatsStrip(stats: StatsSummary, onClick: () -> Unit, vertical: Boolean = false) {
+    val rule = MaterialTheme.colorScheme.outlineVariant
     if (vertical) {
-        // Ordenador: las tres cifras apiladas junto a la tarjeta de "Continúa leyendo".
-        Column(Modifier.fillMaxWidth().clickable(onClick = onClick).handCursor(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            StatRow("Hoy", formatMinutes(stats.todaySeconds))
-            StatRow("Racha", if (stats.streak == 1) "1 día" else "${stats.streak} días")
-            StatRow("Semana", formatWords(stats.weekWords))
+        // Ordenador: las mismas tres cifras, una debajo de otra, al lado del libro actual.
+        Column(
+            Modifier.fillMaxWidth().padding(top = 6.dp).height(225.dp).clickable(onClick = onClick).handCursor()
+                .drawBehind { drawLine(rule, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
+                .padding(start = 26.dp)
+        ) {
+            val row = Modifier.weight(1f).fillMaxWidth().wrapContentHeight(Alignment.CenterVertically)
+            StatCell(formatMinutes(stats.todaySeconds), "hoy", row)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+            StatCell(if (stats.streak == 1) "1 día" else "${stats.streak} días", "racha", row)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(rule))
+            StatCell("${formatThousands(pagesForWords(stats.weekWords))} págs", "esta semana", row)
         }
         return
     }
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxWidth().padding(top = 4.dp)
+            .drawBehind {
+                drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                drawLine(rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+            }
+            .clickable(onClick = onClick)
+            .height(IntrinsicSize.Min)
+            .padding(vertical = 10.dp)
     ) {
-        StatCell("Hoy", formatMinutes(stats.todaySeconds), Modifier.weight(1f))
-        StatCell("Racha", if (stats.streak == 1) "1 día" else "${stats.streak} días", Modifier.weight(1f))
-        StatCell("Semana", formatWords(stats.weekWords), Modifier.weight(1f))
+        StatCell(formatMinutes(stats.todaySeconds), "hoy", Modifier.weight(1f))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(rule))
+        StatCell(if (stats.streak == 1) "1 día" else "${stats.streak} días", "racha", Modifier.weight(1f).padding(start = 14.dp))
+        Box(Modifier.width(1.dp).fillMaxHeight().background(rule))
+        StatCell("${formatThousands(pagesForWords(stats.weekWords))} págs", "esta semana", Modifier.weight(1f).padding(start = 14.dp))
     }
 }
 
 @Composable
-private fun StatRow(label: String, value: String) {
-    Row(
-        Modifier.fillMaxWidth().height(58.dp).hoverLift(RoundedCornerShape(18.dp), lift = 1.02f, elevation = 10.dp)
-            .clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 18.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
-    }
-}
-
-@Composable
-private fun StatCell(label: String, value: String, modifier: Modifier) {
-    Column(
-        modifier = modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surface).padding(horizontal = 14.dp, vertical = 12.dp)
-    ) {
-        Text(label.uppercase(), style = MaterialTheme.typography.labelSmall, letterSpacing = 1.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+private fun StatCell(value: String, label: String, modifier: Modifier) {
+    Column(modifier = modifier) {
+        Text(value, fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 19.sp, color = MaterialTheme.colorScheme.onBackground, maxLines = 1)
+        Text(label, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
     }
 }
 
@@ -554,38 +537,30 @@ internal fun BookCoverImage(meta: BookMeta, modifier: Modifier = Modifier) {
     }
 }
 
-/** Una portada de la cuadrícula, con barra de progreso encima y título centrado debajo. */
+/** Una portada de la cuadrícula con una barra de progreso fina debajo (sin título: la portada ya lo dice). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun CoverTile(meta: BookMeta, onClick: () -> Unit, onLongClick: () -> Unit) {
+internal fun CoverTile(meta: BookMeta, onClick: () -> Unit, onLongClick: () -> Unit) {
     Column(modifier = Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
-        Box(modifier = Modifier.fillMaxWidth().aspectRatio(2f / 3f).hoverLift(RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))) {
-            BookCoverImage(meta, Modifier.fillMaxSize())
-            if (meta.progressFraction > 0.005f) {
-                Box(
-                    modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(4.dp).background(Color.Black.copy(alpha = 0.45f))
-                ) {
-                    Box(Modifier.fillMaxWidth(meta.progressFraction.coerceIn(0f, 1f)).height(4.dp).background(MaterialTheme.colorScheme.primary))
-                }
-            }
-        }
-        Text(
-            text = meta.title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onBackground,
-            textAlign = TextAlign.Center,
-            lineHeight = 16.sp,
-            maxLines = 3, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
+        BookCoverImage(
+            meta,
+            Modifier.fillMaxWidth().aspectRatio(2f / 3f)
+                .hoverLift(RoundedCornerShape(3.dp))
+                .shadow(4.dp, RoundedCornerShape(3.dp), ambientColor = Color(0x403C2814), spotColor = Color(0x403C2814))
+                .clip(RoundedCornerShape(3.dp))
         )
+        Box(
+            modifier = Modifier.padding(top = 7.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp))
+                .background(MaterialTheme.colorScheme.outlineVariant)
+        ) {
+            Box(Modifier.fillMaxWidth(meta.progressFraction.coerceIn(0f, 1f)).height(3.dp).background(MaterialTheme.colorScheme.primary))
+        }
     }
 }
 
 @Composable
 private fun LibrarySectionLabel(text: String, modifier: Modifier = Modifier) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         Text(
             text = text.uppercase(),
             style = MaterialTheme.typography.labelMedium,
@@ -622,89 +597,45 @@ private fun EmptyLibrary(modifier: Modifier = Modifier) {
  * ella, la pestaña pulsada se hunde un poco y cada una lleva su contador.
  */
 @Composable
-private fun LibraryTabs(
+internal fun LibraryTabs(
     tab: com.readriffle.app.viewmodel.LibraryTab,
     readingCount: Int,
     readCount: Int,
     onSelect: (com.readriffle.app.viewmodel.LibraryTab) -> Unit
 ) {
+    // Pestañas de texto (rediseño 2.7): la activa en negrita con un subrayado verde; sin píldora.
     val primary = MaterialTheme.colorScheme.primary
-    val readSelected = tab == com.readriffle.app.viewmodel.LibraryTab.READ
-    val position by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (readSelected) 1f else 0f,
-        animationSpec = androidx.compose.animation.core.spring(dampingRatio = 0.68f, stiffness = 420f),
-        label = "indicador"
-    )
-    // Estiramiento del indicador mientras viaja (se alarga en mitad del recorrido).
-    val stretch = 1f + 0.18f * (1f - kotlin.math.abs(position - 0.5f) * 2f).coerceIn(0f, 1f) * if (position in 0.02f..0.98f) 1f else 0f
-    androidx.compose.foundation.layout.BoxWithConstraints(
-        Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 8.dp).height(54.dp)
-            .shadow(10.dp, RoundedCornerShape(50), ambientColor = primary.copy(alpha = 0.25f), spotColor = primary.copy(alpha = 0.25f))
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(50))
-            .padding(5.dp)
+    Row(
+        Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(22.dp)
     ) {
-        val half = maxWidth / 2
-        // Indicador deslizante con degradado y brillo.
-        Box(
-            Modifier
-                .offset(x = half * position)
-                .width(half)
-                .fillMaxHeight()
-                .graphicsLayer { scaleX = stretch; scaleY = 1f / (1f + (stretch - 1f) * 0.4f) }
-                .shadow(8.dp, RoundedCornerShape(50), ambientColor = primary, spotColor = primary)
-                .clip(RoundedCornerShape(50))
-                .background(Brush.linearGradient(listOf(lerp(primary, Color.White, 0.18f), primary)))
-        )
-        Row(Modifier.fillMaxSize()) {
-            listOf(
-                Triple(com.readriffle.app.viewmodel.LibraryTab.READING, "Leyendo", readingCount),
-                Triple(com.readriffle.app.viewmodel.LibraryTab.READ, "Leídos", readCount)
-            ).forEachIndexed { index, (t, label, count) ->
-                val sel = (index == 1) == readSelected
-                val amount = if (index == 1) position else 1f - position
-                val content by androidx.compose.animation.animateColorAsState(
-                    if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    androidx.compose.animation.core.tween(260), label = "color-pestana"
-                )
-                val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
-                val press by androidx.compose.animation.core.animateFloatAsState(if (pressed) 0.93f else 1f, label = "pulsar")
-                Row(
-                    Modifier.weight(1f).fillMaxHeight()
-                        .graphicsLayer { scaleX = press; scaleY = press }
-                        .clickable(interactionSource = interaction, indication = null) { onSelect(t) },
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painterResource(if (index == 0) R.drawable.ic_nav_library else R.drawable.ic_check), null,
-                        tint = content,
-                        modifier = Modifier.size(18.dp).graphicsLayer { val sc = 0.9f + 0.15f * amount; scaleX = sc; scaleY = sc }
+        listOf(
+            Triple(com.readriffle.app.viewmodel.LibraryTab.READING, "Leyendo", readingCount),
+            Triple(com.readriffle.app.viewmodel.LibraryTab.READ, "Leídos", readCount)
+        ).forEach { (t, label, count) ->
+            val sel = t == tab
+            val underline by androidx.compose.animation.core.animateFloatAsState(if (sel) 1f else 0f, label = "subrayado")
+            Column(
+                Modifier.width(IntrinsicSize.Max)
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSelect(t) }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        label, fontSize = 16.sp,
+                        fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal,
+                        color = if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.width(8.dp))
-                    Text(label, fontSize = 15.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium, color = content)
                     if (count > 0) {
-                        Spacer(Modifier.width(7.dp))
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = count,
-                            transitionSpec = {
-                                (androidx.compose.animation.slideInVertically { it } + androidx.compose.animation.fadeIn()) togetherWith
-                                    (androidx.compose.animation.slideOutVertically { -it } + androidx.compose.animation.fadeOut())
-                            },
-                            label = "contador"
-                        ) { c ->
-                            Text(
-                                "$c", fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                                color = if (sel) primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.clip(RoundedCornerShape(50))
-                                    .background(if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-                                    .padding(horizontal = 7.dp, vertical = 1.dp)
-                            )
-                        }
+                        Text(
+                            " $count", fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
+                Box(
+                    Modifier.padding(top = 5.dp).fillMaxWidth(underline).height(2.5.dp)
+                        .clip(RoundedCornerShape(2.dp)).background(primary)
+                )
             }
         }
     }
@@ -764,10 +695,10 @@ private fun ReadShelf(
                 val year = com.readriffle.app.ui.read.animatedNumber(stats.thisYear.toFloat())
                 val total = com.readriffle.app.ui.read.animatedNumber(stats.total.toFloat(), delayMs = 80)
                 val avg = com.readriffle.app.ui.read.animatedNumber((stats.averageHalfStars ?: 0f) / 2f, delayMs = 160)
-                StatCell("Este año", "${kotlin.math.round(year).toInt()}", Modifier.weight(1f).appearIn(0, "s0", seen))
-                StatCell("En total", "${kotlin.math.round(total).toInt()}", Modifier.weight(1f).appearIn(1, "s1", seen))
+                StatCell("${kotlin.math.round(year).toInt()}", "este año", Modifier.weight(1f).appearIn(0, "s0", seen))
+                StatCell("${kotlin.math.round(total).toInt()}", "en total", Modifier.weight(1f).appearIn(1, "s1", seen))
                 StatCell(
-                    "Tu media", if (stats.averageHalfStars == null) "—" else com.readriffle.app.ui.read.formatOneDecimal(avg) + " / 5",
+                    if (stats.averageHalfStars == null) "—" else com.readriffle.app.ui.read.formatOneDecimal(avg) + " / 5", "tu media",
                     Modifier.weight(1f).appearIn(2, "s2", seen)
                 )
             }

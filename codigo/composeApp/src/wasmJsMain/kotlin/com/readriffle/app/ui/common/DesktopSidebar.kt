@@ -8,7 +8,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -37,11 +36,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -52,9 +51,9 @@ import com.readriffle.app.R
 import com.readriffle.app.theme.TitleDisplayFontFamily
 
 /**
- * Barra lateral del diseño de ordenador (sustituye al dock flotante del móvil): logo, las cuatro
- * secciones con una pastilla que se desliza hasta la elegida, efecto al pasar el ratón y, abajo,
- * el estado de la sincronización y los atajos de teclado.
+ * Barra lateral del diseño de ordenador (sustituye a la barra inferior del móvil), en el estilo "Ex
+ * libris": plana, con un filete a la derecha. La sección elegida lleva la misma cinta de
+ * marcapáginas verde, aquí tumbada, que se desliza de una a otra. Abajo, la sincronización y los atajos.
  */
 @Composable
 fun DesktopSidebar(
@@ -65,6 +64,7 @@ fun DesktopSidebar(
     onSync: () -> Unit
 ) {
     val primary = MaterialTheme.colorScheme.primary
+    val rule = MaterialTheme.colorScheme.outlineVariant
     val items = listOf(
         Triple(DockDestination.LIBRARY, "Biblioteca", R.drawable.ic_nav_library),
         Triple(DockDestination.NOTES, "Notas", R.drawable.ic_nav_notes),
@@ -82,28 +82,28 @@ fun DesktopSidebar(
 
     Column(
         Modifier.width(264.dp).fillMaxHeight()
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
-            .padding(horizontal = 18.dp, vertical = 26.dp)
+            .background(MaterialTheme.colorScheme.background)
+            .drawBehind { drawLine(rule, Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
+            .padding(vertical = 26.dp)
     ) {
         // Logo
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(start = 6.dp, bottom = 34.dp)) {
+            modifier = Modifier.padding(start = 24.dp, bottom = 34.dp)) {
             Image(
                 painterResource(R.drawable.ic_launcher_foreground), null, contentScale = ContentScale.Crop,
-                modifier = Modifier.size(42.dp).shadow(8.dp, RoundedCornerShape(12.dp)).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.size(42.dp).clip(RoundedCornerShape(8.dp))
                     .graphicsLayer { scaleX = 1.5f; scaleY = 1.5f }
             )
-            Text("Book Room", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = MaterialTheme.colorScheme.onBackground)
+            Text("Book Room", fontFamily = TitleDisplayFontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp, color = primary)
         }
 
-        Box {
-            // Pastilla deslizante bajo la sección elegida.
+        Box(Modifier.padding(end = 26.dp)) {
+            // Cinta que se desliza hasta la sección elegida.
             Box(
                 Modifier.offset(y = indicatorY).fillMaxWidth().height(itemHeight)
                     .graphicsLayer { alpha = indicatorAlpha }
-                    .shadow(10.dp, RoundedCornerShape(16.dp), ambientColor = primary, spotColor = primary)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(lerp(primary, Color.White, 0.16f), primary)))
+                    .clip(RibbonSide)
+                    .background(primary)
             )
             Column(verticalArrangement = Arrangement.spacedBy(gap)) {
                 items.forEachIndexed { i, (dest, label, icon) ->
@@ -116,9 +116,12 @@ fun DesktopSidebar(
 
         // Sincronización
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.background)
-                .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f), RoundedCornerShape(18.dp))
-                .clickable(onClick = onSync).handCursor().padding(14.dp),
+            Modifier.padding(horizontal = 24.dp).fillMaxWidth()
+                .drawBehind {
+                    drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx())
+                    drawLine(rule, Offset(0f, size.height), Offset(size.width, size.height), 1.dp.toPx())
+                }
+                .clickable(onClick = onSync).handCursor().padding(vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -138,9 +141,19 @@ fun DesktopSidebar(
         Text(
             "Atajos: ← → pasar página · Espacio leer/pausar · Esc volver",
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.padding(top = 12.dp, start = 4.dp)
+            modifier = Modifier.padding(top = 12.dp, start = 24.dp, end = 24.dp)
         )
     }
+}
+
+/** La cinta de [MainDock] tumbada: sale del borde izquierdo y termina en la muesca en V. */
+private val RibbonSide = GenericShape { size, _ ->
+    moveTo(0f, 0f)
+    lineTo(size.width, 0f)
+    lineTo(size.width - size.height * 0.28f, size.height / 2f)
+    lineTo(size.width, size.height)
+    lineTo(0f, size.height)
+    close()
 }
 
 @Composable
@@ -154,11 +167,11 @@ private fun SidebarItem(label: String, icon: Int, selected: Boolean, height: and
     val hoverBg by animateFloatAsState(if (hovered && !selected) 1f else 0f, label = "hover-item")
     val shift by animateDpAsState(if (hovered && !selected) 4.dp else 0.dp, label = "desplazar-item")
     Row(
-        Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(16.dp))
+        Modifier.fillMaxWidth().height(height)
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f * hoverBg))
             .hoverable(interaction).handCursor()
             .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-            .padding(start = 16.dp + shift, end = 16.dp),
+            .padding(start = 26.dp + shift, end = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
