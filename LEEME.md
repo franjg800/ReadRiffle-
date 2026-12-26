@@ -7,7 +7,7 @@ Es un proyecto aparte: la app Android sigue igual.
 ## Qué incluye
 
 Está igualada con la app Android **2.10** en diseño («Ex libris», barra con cinta de marcapáginas) y
-funciones, menos la tarjeta de Goodreads: biblioteca con portadas, lectura normal paginada y RSVP,
+funciones: biblioteca con portadas, lectura normal paginada y RSVP,
 **Escuchar** (narración), subrayados, notas, marcadores, páginas de consulta, índice y búsqueda,
 estadísticas por páginas y minutos, cambio de portada desde catálogos, diccionario (Wikcionario),
 imágenes con IA (Gemini), tienda con sugeridas, bloqueo con portada, convertir PDF y sincronización
@@ -50,6 +50,9 @@ Diferencias obligadas por ser una web:
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
 - **Escuchar**: usa las voces en español del propio aparato (`speechSynthesis`). Solo suena con la
   app abierta y en la pantalla del reproductor; una web no tiene controles en la pantalla de bloqueo.
+- **Goodreads**: la ficha del libro y la de Leídos tienen «Ver opiniones», que abre su página en
+  Goodreads (o su búsqueda, si no se encuentra la ficha exacta). Android decide entre app y web; aquí
+  lo decide el navegador.
 - **Bloqueo con portada**: una web no puede pedir la huella o la cara del móvil, así que usa un PIN
   propio de Book Room (Ajustes › Bloqueo).
 - **Drive**: el permiso de Google en una web dura una hora; la web lo renueva sola al abrirla (ida y

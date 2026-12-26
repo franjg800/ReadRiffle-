@@ -22,6 +22,9 @@ Diferencias obligadas por ser una web:
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
 - **Escuchar**: usa las voces en español del propio aparato (`speechSynthesis`). Solo suena con la
   app abierta y en la pantalla del reproductor; una web no tiene controles en la pantalla de bloqueo.
+- **Goodreads**: la ficha del libro y la de Leídos tienen «Ver opiniones», que abre su página en
+  Goodreads (o su búsqueda, si no se encuentra la ficha exacta). Android decide entre app y web; aquí
+  lo decide el navegador.
 - **Bloqueo con portada**: una web no puede pedir la huella o la cara del móvil, así que usa un PIN
   propio de Book Room (Ajustes › Bloqueo).
 - **Drive**: el permiso de Google en una web dura una hora; al sincronizar después, la app hace una

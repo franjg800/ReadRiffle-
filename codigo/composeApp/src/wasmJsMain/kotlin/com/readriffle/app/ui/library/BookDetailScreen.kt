@@ -282,6 +282,10 @@ internal fun BookDetailContent(
                 CountChip(R.drawable.ic_bookmark, book.bookmarks.size, "marcadores")
             }
             HorizontalRule(rule)
+            com.readriffle.app.ui.read.GoodreadsCard(
+                title = book.title, author = book.author, isbn = book.isbn, modifier = Modifier.padding(vertical = 16.dp)
+            )
+            HorizontalRule(rule)
             val dateFmt = remember { SimpleDateFormat("d MMM yyyy") }
             Text(
                 stringResource(R.string.book_detail_added, dateFmt.format(Date(book.addedAtMillis))) +

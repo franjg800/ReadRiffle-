@@ -206,6 +206,12 @@ fun ReadBookScreen(viewModel: ReadBookViewModel, onBack: () -> Unit, onReread: (
                     onOpenUrl = { url -> com.readriffle.app.platform.openUrl(url) }
                 )
 
+                GoodreadsCard(
+                    title = entry.title, author = entry.author, isbn = entry.isbn,
+                    modifier = Modifier.appearIn(8).clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface).padding(20.dp)
+                )
+
                 entry.libraryBook?.let { book ->
                     Box(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(primary).clickable { onReread(book.id) }.padding(vertical = 16.dp),
@@ -325,6 +331,12 @@ fun ReadBookScreen(viewModel: ReadBookViewModel, onBack: () -> Unit, onReread: (
                     loading = state.loadingRatings,
                     onRefresh = viewModel::refreshRatings,
                     onOpenUrl = { url -> com.readriffle.app.platform.openUrl(url) }
+                )
+
+                GoodreadsCard(
+                    title = entry.title, author = entry.author, isbn = entry.isbn,
+                    modifier = Modifier.appearIn(8).clip(RoundedCornerShape(24.dp))
+                        .background(MaterialTheme.colorScheme.surface).padding(20.dp)
                 )
 
 

@@ -17,7 +17,8 @@ import com.readriffle.app.platform.stripAccents
  * por ISBN y, si no, por título y autor, y solo acepta fichas cuyo título y autor se parezcan de
  * verdad al libro (para no enseñar la nota de otro).
  *
- * Goodreads no aparece porque cerró su API a desarrolladores nuevos en 2020.
+ * Goodreads no aparece porque cerró su API en 2020 y sus condiciones no permiten recopilar sus
+ * reseñas; sus opiniones se ven en su propia página (ver [GoodreadsLinks]).
  */
 object CommunityRatingsClient {
 
@@ -130,7 +131,7 @@ object CommunityRatingsClient {
         stripAccents(s).lowercase()
             .replace(Regex("[^a-z0-9ñ ]"), " ").replace(Regex("\\s+"), " ").trim()
 
-    private fun cleanTitle(t: String): String =
+    internal fun cleanTitle(t: String): String =
         t.replace(Regex("\\(.*?\\)|\\[.*?]"), " ").substringBefore(":").replace(Regex("\\s+"), " ").trim()
 
     private val stopWords = setOf("el", "la", "los", "las", "un", "una", "de", "del", "y", "the", "a", "an", "of", "and", "en")
