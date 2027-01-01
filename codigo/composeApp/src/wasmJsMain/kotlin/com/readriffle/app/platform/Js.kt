@@ -210,3 +210,27 @@ internal external fun jsTtsCancel()
 
 @JsFun("() => window.br.deviceName()")
 internal external fun jsDeviceName(): String
+
+/**
+ * HTML a texto plano (equivale a `Html.fromHtml` de Android): los párrafos y los <br> pasan a saltos de
+ * línea. El documento de DOMParser es inerte: ni ejecuta scripts ni descarga imágenes.
+ */
+@JsFun("""(html) => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const block = /^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|SECTION|ARTICLE|TR|TABLE|HR)$/;
+    let out = '';
+    const walk = n => {
+        if (n.nodeType === 3) { out += n.nodeValue.replace(/[ \t\r\n]+/g, ' '); return; }
+        if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TITLE)$/.test(n.nodeName)) return;
+        if (n.nodeName === 'BR') { out += '\n'; return; }
+        const b = block.test(n.nodeName);
+        if (b) out += '\n';
+        n.childNodes.forEach(walk);
+        if (b) out += '\n';
+    };
+    walk(doc.body);
+    return out;
+}""")
+internal external fun jsHtmlToText(html: String): String
+
+fun htmlToPlainText(html: String): String = jsHtmlToText(html)

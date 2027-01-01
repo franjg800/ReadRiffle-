@@ -35,7 +35,8 @@ data class SyncUiState(
 class SyncViewModel(
     private val authManager: DriveAuthManager,
     private val syncManager: DriveSyncManager,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val onSynced: () -> Unit = {}
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SyncUiState())
@@ -100,6 +101,7 @@ class SyncViewModel(
                 is SyncResult.Success -> {
                     preferencesRepository.setLastSyncedAtMillis(result.syncedAtMillis)
                     _uiState.update { it.copy(isSyncing = false, lastSyncedAtMillis = result.syncedAtMillis) }
+                    onSynced()
                 }
                 is SyncResult.NotSignedIn -> _uiState.update {
                     it.copy(isSyncing = false, errorMessage = authManager.lastTokenError)
@@ -114,7 +116,7 @@ class SyncViewModel(
     companion object {
         fun factory(container: AppContainer) = viewModelFactory {
             initializer {
-                SyncViewModel(container.driveAuthManager, container.driveSyncManager, container.userPreferencesRepository)
+                SyncViewModel(container.driveAuthManager, container.driveSyncManager, container.userPreferencesRepository, container.synopsisFiller::fillMissingAsync)
             }
         }
     }

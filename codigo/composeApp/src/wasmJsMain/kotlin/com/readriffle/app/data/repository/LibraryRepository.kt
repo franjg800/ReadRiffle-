@@ -1,5 +1,7 @@
 package com.readriffle.app.data.repository
 
+import com.readriffle.app.data.synopsis.SynopsisText
+import com.readriffle.app.data.epub.EpubInfo
 import com.readriffle.app.platform.System
 import com.readriffle.app.data.epub.EpubParser
 import com.readriffle.app.data.model.Book
@@ -54,6 +56,9 @@ class LibraryRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val parser = EpubParser()
     private val writeMutex = Mutex()
+
+    /** Aviso de libro recién añadido (lo usa la búsqueda de sinopsis). */
+    var onBookImported: ((BookMeta) -> Unit)? = null
 
     private val booksDir: File get() = File(appContext.filesDir, "books").apply { mkdirs() }
     private val coversDir: File get() = File(appContext.filesDir, "covers").apply { mkdirs() }
@@ -137,11 +142,15 @@ class LibraryRepository {
             chapterScheme = CURRENT_CHAPTER_SCHEME,
             series = parsed.series,
             sourceKey = sourceKey,
-            isbn = runCatching { parser.readIsbn(destFile) }.getOrNull()
+            isbn = runCatching { parser.readIsbn(destFile) }.getOrNull(),
+            synopsis = parsed.synopsis,
+            synopsisSource = parsed.synopsis?.let { SynopsisText.SOURCE_EPUB },
+            synopsisCheckedAtMillis = if (parsed.synopsis != null) System.currentTimeMillis() else 0L
         )
 
         mutateLibrary { it + meta }
         Vfs.evict(destFile.path)
+        onBookImported?.invoke(meta)
         return meta
     }
 
@@ -158,11 +167,37 @@ class LibraryRepository {
     /** Cambia el título y el autor mostrados (el EPUB original no se toca). */
     suspend fun updateBookInfo(bookId: String, title: String, author: String) = mutateLibrary { books ->
         books.map {
-            if (it.id == bookId) it.copy(
-                title = title.trim().ifBlank { it.title },
-                author = author.trim().ifBlank { it.author },
+            if (it.id != bookId) return@map it
+            val newTitle = title.trim().ifBlank { it.title }
+            val newAuthor = author.trim().ifBlank { it.author }
+            // Con otro título u otro autor, la sinopsis encontrada en internet puede no ser la suya.
+            val searchAgain = (newTitle != it.title || newAuthor != it.author) && it.synopsisSource != SynopsisText.SOURCE_EPUB
+            it.copy(
+                title = newTitle,
+                author = newAuthor,
+                synopsis = if (searchAgain) null else it.synopsis,
+                synopsisSource = if (searchAgain) null else it.synopsisSource,
+                synopsisCheckedAtMillis = if (searchAgain) 0L else it.synopsisCheckedAtMillis,
                 lastModifiedMillis = System.currentTimeMillis()
-            ) else it
+            )
+        }
+    }
+
+    /** Sinopsis e idioma que trae el EPUB. */
+    suspend fun epubInfo(meta: BookMeta): EpubInfo {
+        val epub = File(booksDir, meta.epubFileName)
+        Vfs.ensureLoaded(epub.path)
+        return parser.readInfo(epub).also { Vfs.evict(epub.path) }
+    }
+
+    /**
+     * Guarda el resultado de buscar la sinopsis de [searched] (null = no hay). No cuenta como cambio
+     * de lectura (`lastModifiedMillis`), y se descarta si entre tanto se ha editado el título o el autor.
+     */
+    suspend fun setSynopsis(searched: BookMeta, synopsis: String?, source: String?) = mutateLibrary { books ->
+        books.map {
+            if (it.id != searched.id || it.title != searched.title || it.author != searched.author) it
+            else it.copy(synopsis = synopsis, synopsisSource = source, synopsisCheckedAtMillis = System.currentTimeMillis())
         }
     }
 
@@ -574,8 +609,9 @@ class LibraryRepository {
             }
             // Lo que haya pasado MIENTRAS se sincronizaba no se pierde: si se ha seguido leyendo,
             // manda la lectura de ahora; y un libro importado entre tanto se conserva.
-            val fresh = reconciled.map { b ->
-                val cur = current.books.find { it.id == b.id }
+            val fresh = reconciled.map { b0 ->
+                val cur = current.books.find { it.id == b0.id }
+                val b = b0.withNewestSynopsis(cur)
                 if (cur == null || cur.lastModifiedMillis <= b.lastModifiedMillis) b else b.copy(
                     lastChapterIndex = cur.lastChapterIndex,
                     lastWordIndex = cur.lastWordIndex,
@@ -747,4 +783,11 @@ internal class ChapterRemapper(legacyCounts: List<Int>, private val chapters: Li
         }
         return lastTokenIndex(chapter)
     }
+}
+
+/** La sinopsis buscada más tarde entre este libro y [others]; una que existe gana siempre a no tener. */
+internal fun BookMeta.withNewestSynopsis(vararg others: BookMeta?): BookMeta {
+    val best = (listOf(this) + others.filterNotNull())
+        .maxWith(compareBy({ it.synopsis != null }, { it.synopsisCheckedAtMillis }))
+    return copy(synopsis = best.synopsis, synopsisSource = best.synopsisSource, synopsisCheckedAtMillis = best.synopsisCheckedAtMillis)
 }

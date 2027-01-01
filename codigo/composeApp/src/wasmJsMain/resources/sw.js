@@ -1,6 +1,6 @@
 // Service worker de Book Room: guarda la app para abrirla sin conexión. Los libros no pasan por
 // aquí: viven en el almacenamiento del navegador (IndexedDB).
-const CACHE = 'bookroom-v3';
+const CACHE = 'bookroom-v4';
 // Conversor de PDF: se guarda aparte y sin bloquear la instalación (pesa más de 2 MB).
 const CONVERSOR = ['conv/ui.js', 'conv/engine.js', 'conv/epub.js', 'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs',
   'conv/fonts/literata_regular.ttf', 'conv/fonts/literata_bold.ttf', 'conv/fonts/source_serif_regular.ttf', 'conv/fonts/source_serif_bold.ttf',

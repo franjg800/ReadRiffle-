@@ -4,6 +4,7 @@ import com.readriffle.app.platform.System
 import com.readriffle.app.data.model.BookMeta
 import com.readriffle.app.data.model.DeletedBookMeta
 import com.readriffle.app.data.repository.LibraryRepository
+import com.readriffle.app.data.repository.withNewestSynopsis
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -114,7 +115,7 @@ class DriveSyncManager(
                 when {
                     local == null && remote != null -> adoptRemoteOnlyBook(token, remote, folderId)
                     remote == null -> local
-                    else -> mergeBook(local!!, remote!!)
+                    else -> mergeBook(local!!, remote!!).withNewestSynopsis(remote)
                 }
             }
 
@@ -145,7 +146,7 @@ class DriveSyncManager(
                     pinnedPages = group.flatMap { it.pinnedPages }.distinctBy { it.id }.filter { h -> group.none { g -> h.id in g.deletedItemIds } },
                     finished = group.mapNotNull { it.finished }.maxByOrNull { it.updatedAtMillis },
                     isbn = group.firstNotNullOfOrNull { it.isbn }
-                )
+                ).withNewestSynopsis(*group.toTypedArray())
                 group.filterNot { it.id == primary.id }.forEach { duplicate ->
                     mergedDeleted.removeAll { it.id == duplicate.id }
                     mergedDeleted += DeletedBookMeta(duplicate.id)

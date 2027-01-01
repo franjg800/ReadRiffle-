@@ -205,7 +205,13 @@ data class BookMeta(
      */
     val coverRev: Long = 0L,
     /** true = portada elegida por el usuario; false = la que trae el EPUB. */
-    val customCover: Boolean = false
+    val customCover: Boolean = false,
+    /** De qué va el libro, en texto plano (ver [com.readriffle.app.data.synopsis.SynopsisFiller]). null = no hay. */
+    val synopsis: String? = null,
+    /** De dónde sale [synopsis]: "EPUB" (la trae el propio libro) o el nombre de la web. */
+    val synopsisSource: String? = null,
+    /** Última vez que se buscó la sinopsis (0 = nunca); gana la más reciente al sincronizar. */
+    val synopsisCheckedAtMillis: Long = 0L
 ) {
     /** Marcado como leído (y no desmarcado después). */
     val isFinished: Boolean get() = finished?.active == true

@@ -1,6 +1,7 @@
 package com.readriffle.app.data.epub
 
 import com.readriffle.app.data.model.Chapter
+import com.readriffle.app.data.synopsis.SynopsisText
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import com.readriffle.app.platform.File
@@ -16,8 +17,12 @@ data class ParsedEpub(
     val author: String,
     val chapters: List<Chapter>,
     val coverBytes: ByteArray?,
-    val series: String? = null
+    val series: String? = null,
+    val synopsis: String? = null
 )
+
+/** Lo que dicen de sí mismos los metadatos del EPUB (ver [EpubParser.readInfo]). */
+data class EpubInfo(val synopsis: String? = null, val language: String? = null)
 
 private data class ManifestItem(val href: String, val mediaType: String, val properties: String)
 
@@ -167,7 +172,7 @@ class EpubParser {
                 if (last != null) out[out.lastIndex] = last.copy(text = last.text + "\n\n" + pendingPrefix)
                 else out += Chapter(0, "Inicio", pendingPrefix, "")
             }
-            return ParsedEpub(title = pkg.title, author = pkg.author, chapters = out, coverBytes = coverBytes, series = readSeries(pkg.opfDoc))
+            return ParsedEpub(title = pkg.title, author = pkg.author, chapters = out, coverBytes = coverBytes, series = readSeries(pkg.opfDoc), synopsis = readSynopsis(pkg.opfDoc))
         }
     }
 
@@ -185,6 +190,19 @@ class EpubParser {
                 if (text.isBlank()) null else com.readriffle.app.data.tokenizer.WordTokenizer.tokenize(text).size
             }
         }
+    }
+
+    /** Sinopsis e idioma del EPUB, leyendo solo sus metadatos (rápido). */
+    fun readInfo(epubFile: File): EpubInfo = runCatching {
+        ZipFile(epubFile).use { zip ->
+            val doc = readPackage(zip, epubFile).opfDoc
+            EpubInfo(readSynopsis(doc), firstElementText(doc, "language"))
+        }
+    }.getOrDefault(EpubInfo())
+
+    private fun readSynopsis(doc: Document): String? {
+        val nodes = doc.getElementsByTagNameNS("*", "description")
+        return (0 until nodes.length).mapNotNull { SynopsisText.clean(nodes.item(it)?.textContent) }.maxByOrNull { it.length }
     }
 
     /** ISBN del libro según los metadatos (dc:identifier), o null si no trae ninguno válido. */

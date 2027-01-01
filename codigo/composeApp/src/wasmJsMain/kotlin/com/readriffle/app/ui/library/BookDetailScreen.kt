@@ -75,6 +75,7 @@ import com.readriffle.app.ui.common.bookMinutesRemaining
 import com.readriffle.app.ui.common.formatRemainingTime
 import com.readriffle.app.ui.common.squircleShape
 import com.readriffle.app.viewmodel.BookDetailViewModel
+import com.readriffle.app.viewmodel.SynopsisStatus
 import com.readriffle.app.platform.File
 import com.readriffle.app.platform.Date
 import kotlin.math.ceil
@@ -104,7 +105,9 @@ fun BookDetailScreen(
             book == null -> LaunchedEffect(Unit) { onBack() }
             else -> BookDetailContent(
                 book, state.wpm, onBack, onRead, onListen, viewModel::editBook, viewModel::openCoverPicker,
-                onMarkRead = { if (book.isFinished) onOpenRead("lib:${book.id}") else markingRead = true }
+                onMarkRead = { if (book.isFinished) onOpenRead("lib:${book.id}") else markingRead = true },
+                synopsisStatus = state.synopsis,
+                onSearchSynopsis = { viewModel.loadSynopsis(force = true) }
             ) { viewModel.deleteBook(onBack) }
         }
         if (markingRead && book != null) {
@@ -140,6 +143,8 @@ internal fun BookDetailContent(
     onEdit: (String, String) -> Unit,
     onChangeCover: () -> Unit,
     onMarkRead: () -> Unit = {},
+    synopsisStatus: SynopsisStatus = SynopsisStatus.NOT_FOUND,
+    onSearchSynopsis: () -> Unit = {},
     onDelete: () -> Unit
 ) {
     val context = LocalContext.current
@@ -245,6 +250,8 @@ internal fun BookDetailContent(
                 )
             }
         }
+
+        SynopsisSection(book, synopsisStatus, onSearchSynopsis, Modifier.padding(horizontal = 24.dp).padding(top = 24.dp))
 
         // Datos del libro: tabla 2x2 con filetes, sin cajas.
         val totalMinutes = if (book.totalWordCount > 0 && wpm > 0) ceil(book.totalWordCount.toFloat() / wpm).toInt() else 0

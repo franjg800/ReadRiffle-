@@ -19,8 +19,12 @@ import kotlinx.coroutines.launch
 data class BookDetailUiState(
     val isLoading: Boolean = true,
     val book: BookMeta? = null,
-    val wpm: Int = 300
+    val wpm: Int = 300,
+    val synopsis: SynopsisStatus = SynopsisStatus.LOADING
 )
+
+/** Qué enseñar en "De qué va" mientras el libro no tiene sinopsis. */
+enum class SynopsisStatus { LOADING, NOT_FOUND, OFFLINE }
 
 /** Estado de la galería "Cambiar portada". */
 data class CoverPickerState(
@@ -37,7 +41,8 @@ class BookDetailViewModel(
     private val bookId: String,
     private val repository: LibraryRepository,
     private val preferencesRepository: UserPreferencesRepository,
-    private val readingLog: com.readriffle.app.data.ratings.ReadingLog? = null
+    private val readingLog: com.readriffle.app.data.ratings.ReadingLog? = null,
+    private val synopsisFiller: com.readriffle.app.data.synopsis.SynopsisFiller? = null
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BookDetailUiState())
@@ -51,6 +56,7 @@ class BookDetailViewModel(
 
     init {
         refresh()
+        loadSynopsis()
         viewModelScope.launch {
             preferencesRepository.preferencesFlow.collect { prefs ->
                 _uiState.update { it.copy(wpm = prefs.lastWpm) }
@@ -71,6 +77,22 @@ class BookDetailViewModel(
         viewModelScope.launch {
             val book = repository.loadLibrary().find { it.id == bookId }
             _uiState.update { it.copy(isLoading = false, book = book) }
+        }
+    }
+
+    /** Si el libro aún no tiene sinopsis, la busca ya; [force] = buscar otra vez a petición. */
+    fun loadSynopsis(force: Boolean = false) {
+        val filler = synopsisFiller ?: return
+        viewModelScope.launch {
+            _uiState.update { it.copy(synopsis = SynopsisStatus.LOADING) }
+            val result = runCatching { filler.fill(bookId, force) }.getOrNull()
+            val book = repository.loadLibrary().find { it.id == bookId }
+            _uiState.update {
+                it.copy(
+                    book = book ?: it.book,
+                    synopsis = if (result == com.readriffle.app.data.synopsis.SynopsisFiller.Result.OFFLINE) SynopsisStatus.OFFLINE else SynopsisStatus.NOT_FOUND
+                )
+            }
         }
     }
 
@@ -124,6 +146,7 @@ class BookDetailViewModel(
         viewModelScope.launch {
             repository.updateBookInfo(bookId, title, author)
             refresh()
+            loadSynopsis()
         }
     }
 
@@ -136,7 +159,7 @@ class BookDetailViewModel(
 
     companion object {
         fun factory(bookId: String, container: AppContainer) = viewModelFactory {
-            initializer { BookDetailViewModel(bookId, container.libraryRepository, container.userPreferencesRepository, container.readingLog) }
+            initializer { BookDetailViewModel(bookId, container.libraryRepository, container.userPreferencesRepository, container.readingLog, container.synopsisFiller) }
         }
     }
 }

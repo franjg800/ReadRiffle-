@@ -6,7 +6,7 @@ Es un proyecto aparte: la app Android sigue igual.
 
 ## Qué incluye
 
-Está igualada con la app Android **2.10** en diseño («Ex libris», barra con cinta de marcapáginas) y
+Está igualada con la app Android **2.11** en diseño («Ex libris», barra con cinta de marcapáginas) y
 funciones, menos la tarjeta de Goodreads: biblioteca con portadas, lectura normal paginada y RSVP,
 **Escuchar** (narración), subrayados, notas, marcadores, páginas de consulta, índice y búsqueda,
 estadísticas por páginas y minutos, cambio de portada desde catálogos, diccionario (Wikcionario),
@@ -22,6 +22,8 @@ Diferencias obligadas por ser una web:
   «Importar EPUB descargado». Una web no puede incrustar otras webs con su propio bloqueador.
 - **Escuchar**: usa las voces en español del propio aparato (`speechSynthesis`). Solo suena con la
   app abierta y en la pantalla del reproductor; una web no tiene controles en la pantalla de bloqueo.
+- **Sinopsis** («De qué va» en la ficha): se busca sola al añadir o recibir un libro, en los metadatos
+  del EPUB, en Apple Books y en Google Books, y viaja por Drive con la de Android.
 - **Goodreads**: la ficha del libro y la de Leídos tienen «Ver opiniones», que abre su página en
   Goodreads (o su búsqueda, si no se encuentra la ficha exacta). Android decide entre app y web; aquí
   lo decide el navegador.

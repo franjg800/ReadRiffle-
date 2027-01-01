@@ -10,6 +10,7 @@ import com.readriffle.app.data.store.StoreLinksRepository
 import com.readriffle.app.data.sync.DriveAuthManager
 import com.readriffle.app.data.sync.DriveSyncManager
 import com.readriffle.app.data.sync.SyncResult
+import com.readriffle.app.data.synopsis.SynopsisFiller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -38,9 +39,19 @@ class AppContainer {
         if (driveAuthManager.lastSignedInAccount() == null || !driveAuthManager.hasValidToken()) return
         appScope.launch {
             val result = driveSyncManager.syncAll()
-            if (result is SyncResult.Success) userPreferencesRepository.setLastSyncedAtMillis(result.syncedAtMillis)
+            if (result is SyncResult.Success) {
+                userPreferencesRepository.setLastSyncedAtMillis(result.syncedAtMillis)
+                synopsisFiller.fillMissingAsync()
+            }
         }
     }
     /** Sección Leídos: fichas de libros terminados y nota de los lectores. */
     val readingLog: com.readriffle.app.data.ratings.ReadingLog = com.readriffle.app.data.ratings.ReadingLog(libraryRepository)
+
+    /** Sinopsis de cada libro: se busca sola al añadirlo. */
+    val synopsisFiller: SynopsisFiller = SynopsisFiller(libraryRepository)
+
+    init {
+        libraryRepository.onBookImported = { synopsisFiller.fillAsync(it.id) }
+    }
 }

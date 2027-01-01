@@ -127,7 +127,7 @@ object CommunityRatingsClient {
 
     // --- Comparar títulos -----------------------------------------------------------------------
 
-    private fun norm(s: String): String =
+    internal fun norm(s: String): String =
         stripAccents(s).lowercase()
             .replace(Regex("[^a-z0-9ñ ]"), " ").replace(Regex("\\s+"), " ").trim()
 

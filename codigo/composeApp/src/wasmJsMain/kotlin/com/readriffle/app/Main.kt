@@ -35,7 +35,7 @@ import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.launch
 
 /** Versión de la app Android a la que equivale esta web. */
-const val APP_VERSION = "2.10"
+const val APP_VERSION = "2.11"
 
 /**
  * Arranque de Book Room web: carga las tipografías y los archivos guardados en el navegador
@@ -54,6 +54,7 @@ fun main() {
         if (container.driveAuthManager.renewOnStartupIfNeeded()) return@launch
         com.readriffle.app.platform.AppVisibility.add { container.syncInBackground() }
         container.coverLock.restore(container.libraryRepository)
+        container.synopsisFiller.fillMissingAsync()
         ComposeViewport(document.getElementById("app")!!) {
             RsvpApp(container)
         }
